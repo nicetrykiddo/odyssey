@@ -5,8 +5,12 @@
   const names = ['moth', 'boundary', 'checkpoint', 'arena', 'signature'];
   const beats = names.map(name => document.querySelector('.beat[data-beat="' + name + '"]'));
   if (!canvas || !stage || beats.some(beat => !beat)) return;
-  const ctx = canvas.getContext('2d', {alpha:true});
-  if (!ctx) return;
+  // The canvas is a viewfinder for a single world, never the destination of
+  // any scene geometry. Only this final character compositor can paint it.
+  const screen = canvas.getContext('2d',{alpha:false});
+  const world = document.createElement('canvas');
+  const ctx = world.getContext('2d',{alpha:false});
+  if(!screen || !ctx) return;
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(pointer: fine) and (hover: hover)');
@@ -44,6 +48,96 @@
     });
   }
   paintAtlas();
+
+  const cameraRaster = (() => {
+    const plate=offscreen(2,2);
+    const meter=plate.getContext('2d',{alpha:false,willReadFrequently:true});
+    if(!meter) return null;
+    const atlasGlyphs=' .,:-+=*#%@|/\\';
+    const palettes=[[216,219,214],[239,198,144],[191,220,183],[180,188,219]];
+    const tints=[.10,.15,.22,.30,.39,.50,.64,.77,.89,.99];
+    const pitchX=21,pitchY=30;
+    const type=offscreen(atlasGlyphs.length*pitchX,palettes.length*tints.length*pitchY);
+    const typeCtx=type.getContext('2d');
+    if(!typeCtx) return null;
+    const canvasInk='#07090c';
+    const inkBase=Float32Array.from({length:256},(_,l)=>Math.sqrt(Math.max(0,l-7)/147)*8.6);
+    let columns=0,rows=0,dx=0,dy=0,lumas,thresholds,painted=false;
+
+    function makeType() {
+      typeCtx.clearRect(0,0,type.width,type.height);
+      typeCtx.font='700 26px '+mono;
+      typeCtx.textAlign='center';
+      typeCtx.textBaseline='middle';
+      for(let color=0;color<palettes.length;color++) {
+        for(let level=0;level<tints.length;level++) {
+          const tone=tints[level],p=palettes[color];
+          typeCtx.fillStyle=`rgb(${Math.round(7+(p[0]-7)*tone)},${Math.round(9+(p[1]-9)*tone)},${Math.round(12+(p[2]-12)*tone)})`;
+          const row=color*tints.length+level;
+          for(let glyph=1;glyph<atlasGlyphs.length;glyph++)
+            typeCtx.fillText(atlasGlyphs[glyph],(glyph+.5)*pitchX,(row+.5)*pitchY+.6);
+        }
+      }
+    }
+    makeType();
+
+    function fit(w,h,portrait,pixelRatio) {
+      // Every character is legible at native portrait size and the meter
+      // reads only 2x2 light samples per cell (not one read per screen pixel).
+      const cell=portrait?6.85:clamp(w/173,7.3,12);
+      columns=clamp(Math.round(w/cell),portrait?38:65,portrait?109:210);
+      rows=clamp(Math.round(h/(cell*1.51)),22,142);
+      dx=w/columns;dy=h/rows;
+      plate.width=columns*2;plate.height=rows*2;
+      lumas=new Uint8Array(plate.width*plate.height);
+      thresholds=new Float32Array(columns*rows);
+      for(let i=0;i<thresholds.length;i++) thresholds[i]=(random(i+3317)-.5)*.71;
+      canvas.width=Math.round(w*pixelRatio);canvas.height=Math.round(h*pixelRatio);
+      canvas.dataset.asciiCols=String(columns);canvas.dataset.asciiRows=String(rows);
+      painted=false;
+    }
+    function project(w,h,pixelRatio) {
+      const sw=columns*2,sh=rows*2;
+      meter.drawImage(world,0,0,sw,sh);
+      const raw=meter.getImageData(0,0,sw,sh).data;
+      for(let i=0,j=0;i<raw.length;i+=4,j++)
+        lumas[j]=(raw[i]*54+raw[i+1]*182+raw[i+2]*20)>>8;
+      screen.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+      screen.fillStyle=canvasInk;
+      screen.fillRect(0,0,w,h);
+      for(let y=0,k=0;y<rows;y++) {
+        let i=y*2*sw;
+        for(let x=0;x<columns;x++,i+=2,k++) {
+          const a=lumas[i],b=lumas[i+1],c=lumas[i+sw],d=lumas[i+sw+1];
+          const average=(a+b+c+d)*.25;
+          const high=Math.max(a,b,c,d);
+          const horiz=(b+d-a-c)*.5, vert=(c+d-a-b)*.5;
+          const detail=Math.max(Math.abs(horiz),Math.abs(vert));
+          // A little sample headroom keeps veins and glass edges continuous
+          // without making the diffuse shadows as loud as the focal subject.
+          const luminance=average+(high-average)*.37;
+          if(luminance<13.2+thresholds[k]*4.1 && detail<12) continue;
+          let glyph=clamp(Math.floor((luminance-8)*.115+detail*.018+thresholds[k]),1,10);
+          if(detail>13 && detail>luminance*.46 && glyph<7) {
+            const u=Math.abs(horiz),v=Math.abs(vert);
+            glyph=u>v*1.58?11:v>u*1.58?4:horiz*vert>=0?12:13;
+          }
+          const j=i*4,l=j+sw*4;
+          const red=raw[j]+raw[j+4]+raw[l]+raw[l+4];
+          const green=raw[j+1]+raw[j+5]+raw[l+1]+raw[l+5];
+          const blue=raw[j+2]+raw[j+6]+raw[l+2]+raw[l+6];
+          const color=green-red>15 && green-blue>8?2:red-blue>25 && red-green>8?1:blue-red>12?3:0;
+          const tick=clamp(Math.floor(inkBase[luminance|0]+detail*.017),0,tints.length-1);
+          screen.drawImage(type,glyph*pitchX,(color*tints.length+tick)*pitchY,pitchX,pitchY,
+            x*dx,y*dy,dx,dy);
+        }
+      }
+      if(!painted) canvas.dataset.raster='ascii';
+      painted=true;
+    }
+    return {fit,project,makeType};
+  })();
+  if(!cameraRaster) return;
 
   const mottles = Array.from({length:119}, (_,id) => ({
     x:random(id+391)*2-1, y:random(id+175)*2-1, r:random(id+849),
@@ -174,7 +268,7 @@
   const frames = [pointsMoth,pointsBoundary,pointsCheckpoint,pointsArena,pointsSignature];
   if (!pointsMoth) return;
 
-  let width=0,height=0,dpr=1, compact=false, anchors=[], visible=true, frame=0, dirty=true;
+  let width=0,height=0,dpr=1,renderDpr=1, compact=false, anchors=[], visible=true, frame=0, dirty=true;
   let lastPaint=0, lastScroll=0, recentCost=0, thin=false, pointerX=0,pointerY=0, activeX=0,activeY=0;
   let cachedView=null;
   // Aperture Type: live HTML is the projection surface. The scene clock
@@ -323,7 +417,9 @@
     if (rect.width<2 || rect.height<2) return;
     width=rect.width; height=rect.height; compact=compactQuery.matches;
     dpr=Math.min(window.devicePixelRatio||1,compact?1.45:1.65);
-    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+    renderDpr=compact?.73:.55;
+    world.width=Math.round(width*renderDpr);world.height=Math.round(height*renderDpr);
+    cameraRaster.fit(width,height,compact,dpr);
     const pageTop=scrollY;
     const maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
     anchors=beats.map((el,i) => {
@@ -400,7 +496,7 @@
         [[L,y],[L+16,y-9],[R+16,y-9],[R,y]].forEach(([X,Y],i)=>i?ctx.lineTo(X,Y):ctx.moveTo(X,Y));ctx.closePath();ctx.fill();
         ctx.globalAlpha=.82*a;ctx.fillStyle='#1e2026';ctx.beginPath();
         [[R,131],[R+16,122],[R+16,y-9],[R,y]].forEach(([X,Y],i)=>i?ctx.lineTo(X,Y):ctx.moveTo(X,Y));ctx.closePath();ctx.fill();
-        stroke([[L,131],[L,y],[R,y],[R,131]],'#a3a2a0',.66*a,1.2);
+        stroke([[L,131],[L,y],[R,y],[R,131]],'#a6a6a8',.72*a,2.1);
         stroke([[R,131],[R+16,122],[R+16,y-9],[R,y]],'#95929b',.50*a,.9);
         label(n,x,y+Math.min(52,(131-y)*.42),'#e9e5da',.96*a,57);
       });
@@ -409,7 +505,7 @@
       const trace=signature.slice(0,end);
       trace.push(segment(signature,inkProgress));
       stroke(trace.map(([x,y])=>[x,y+2.6]),'#0c0d0b',.75*a,3);
-      stroke(trace,'#dedaca',.85*a,1.32);
+      stroke(trace,'#e4e1d6',.91*a,3.5);
 
     }
   }
@@ -437,7 +533,7 @@
   const jump = (a,b,t) => a.map((v,i)=>mix(v,b[i],t));
   function observatory(scene,t,p,originX,originY,registerX,registerY) {
     if(!obs) return;
-    const res=compact?.92:.78, W=Math.ceil(width*res), H=Math.ceil(height*res);
+    const res=compact?.72:.60, W=Math.ceil(width*res), H=Math.ceil(height*res);
     const ck=[W,H,(p*190)|0,originX>>2,originY>>2,registerX>>2,registerY>>2].join(':');
     if(obsCache.key!==ck) {
       if(W!==obsCache.w||H!==obsCache.h){observatorySurface.width=W;observatorySurface.height=H;}
@@ -473,7 +569,7 @@
         obs.strokeStyle=g;obs.lineWidth=width;obs.beginPath();obs.moveTo(x,y);obs.lineTo(X,Y);obs.stroke();
       };
       const base=obs.createLinearGradient(0,0,width*.69,height);
-      base.addColorStop(0,'#08090c');base.addColorStop(.43,'#101116');base.addColorStop(1,tint(room));
+      base.addColorStop(0,'#08090c');base.addColorStop(.43,'#0d0e12');base.addColorStop(1,'#101116');
       obs.fillStyle=base;obs.fillRect(0,0,width,height);
       // The near-left mass does not repeat like a tunnel. On portrait, both
       // edges remain in black to preserve room around the complete wings.
@@ -481,9 +577,13 @@
       poly([[-1.22,-.35,1.9],[-.96,-2.3,1.9],[-.81,-2,1.9],[-1.02,-.24,1.9],[-1.64,.83,1.9]],tint(room,.5));
       poly([[1.35,-2.3,1.4],[3.9,-1.5,1.4],[3.9,.79,1.4],[1.71,.32,1.4],[1.28,-.41,1.4]],'#080a0d',.71);
       const floorY=.93+Math.sin((p+.1)*1.05)*.08;
-      poly([[-3.7,1.7,-.43],[-.21,floorY,2],[3.4,.76,2],[4.2,2.11,-.46],[-4.1,2.5,-.43]],tint(room,.56));
-      poly([[-3.7,1.7,-.40],[-.21,floorY,2],[.14,floorY+.06,2],[-2.14,2.49,-.4]],'#0a0b0e',.62);
-      line([[-2.81,1.67,.33],[-.21,floorY,2],[2.85,.80,2]],tint(key,.18),1);
+      const reach=Math.max(2.8,(height-cy)/lens*1.22);
+      poly([[-3.7,reach*.60,-.43],[-.21,floorY,2],[3.4,.76,2],[4.2,reach*.84,-.46],[-4.1,reach,-.43]],tint(room,.61));
+      poly([[-3.7,reach*.60,-.40],[-.21,floorY,2],[.14,floorY+.06,2],[-2.14,reach-.02,-.4]],'#0a0b0e',.62);
+      poly([[.14,floorY+.06,2],[.60,floorY+.04,2],[-.19,reach,-.42],[-1.04,reach,-.42]],'#16151b',.77);
+      line([[-2.81,reach*.68,.33],[-.21,floorY,2],[2.85,.80,2]],tint(key,.20),1.75);
+      line([[-.86,reach+.2,-.43],[.33,floorY+.18,2],[1.90,floorY+.04,2]],tint(key,.21),1.75);
+      line([[1.90,reach+.1,-.34],[1.67,floorY+.15,2]],tint(key,.12),1.35);
       if(p<1.31) {
         // An eclipsed O counter blocks the pale slit. As the lens approaches,
         // the fixed O lips pass out of frame, revealing the gate behind them.
@@ -500,9 +600,9 @@
         obs.moveTo(rx*.77,0);obs.ellipse(0,0,rx*.77,ry*.72,0,0,Math.PI*2);obs.fillStyle=B;obs.fill('evenodd');
         const streak=obs.createLinearGradient(-rx,-ry,rx,ry);
         streak.addColorStop(0,'#b09577');streak.addColorStop(.38,'#574637');streak.addColorStop(.72,'#151619');streak.addColorStop(1,'#80705c');
-        obs.strokeStyle=streak;obs.lineWidth=Math.max(.8,lens*.0038);obs.beginPath();
+        obs.strokeStyle=streak;obs.lineWidth=Math.max(2.2,lens*.0086);obs.beginPath();
         obs.ellipse(0,0,rx*.997,ry*.997,0,Math.PI*1.15,Math.PI*2.12);obs.stroke();
-        obs.beginPath();obs.ellipse(0,0,rx*.776,ry*.725,0,Math.PI*.05,Math.PI*1.82);obs.strokeStyle='#605449';obs.stroke();
+        obs.beginPath();obs.ellipse(0,0,rx*.776,ry*.725,0,Math.PI*.05,Math.PI*1.82);obs.strokeStyle='#756449';obs.stroke();
         // Shader-free eclipse: grazing light sits in the negative O, not
         // behind the whole figure, so the surrounding field stays dark.
         obs.save();obs.globalAlpha=gate*.8;obs.beginPath();obs.ellipse(0,0,rx*.765,ry*.714,0,0,Math.PI*2);obs.clip();
@@ -524,8 +624,8 @@
           const glass=[[lip,-.94,z],[side*1.49,-.54,z],[side*1.38,1.18,z],[lip,.46,z]];
           const echo=glass.map(([a,b,c])=>[a+side*.10,b+.10,c-.09]);
           poly(echo,'#1e302a',facet*.76);
-          poly(glass,'#293630',facet*.63);line(glass.concat([glass[0]]),tint(key,.53),1.45,facet);
-          line([glass[0],glass[3]],'#b6c7b6',lens*.006,facet*.70);
+          poly(glass,'#293630',facet*.63);line(glass.concat([glass[0]]),tint(key,.61),2.1,facet);
+          line([glass[0],glass[3]],'#c1d4c1',Math.max(2.6,lens*.008),facet*.72);
           for(let i=1;i<5;i++) {
             const u=i*.13;
             line([[mix(lip,side*1.23,u),mix(-.88,-.59,u),z],[mix(lip,side*1.11,u),mix(.35,.95,u),z]],tint(key,.21),.8,facet);
@@ -537,11 +637,14 @@
         const a=[-1.82,.29,.34],b=[-.40,-.74,.34],c=[1.63,-.18,.34],d=[.99,1.03,.34],e=[-.71,1.36,.34];
         poly([a,e,[e[0],e[1]+.27,.29],[-1.69,.57,.29]],'#110d0e',bench);
         poly([e,d,[1.04,1.27,.26],[e[0],1.57,.26]],'#201715',bench);
-        poly([a,b,c,d,e],'#332221',bench);line([a,b,c],tint(amber,.34),1,bench);
+        poly([a,b,c,d,e],'#3a2725',bench);
+        line([a,b,c],tint(amber,.56),2.8,bench);
+        line([c,d,e],tint(amber,.34),2.35,bench);
+        line([[e[0],1.43,.30],[-.40,1.38,.30],[1.04,1.14,.30]],tint(amber,.19),1.6,bench);
         poly([[-1.11,.43,.33],[-.46,-.49,.33],[.46,-.32,.33],[.14,.45,.33],[-.22,.89,.33]],'#3a2927',bench);
         poly([[.14,.45,.32],[.46,-.32,.32],[.37,-.35,.32],[.02,.47,.32],[-.31,1.12,.32],[-.21,1.22,.32]],'#100e11',bench);
         glow(a,c,amber,lens*.018,bench*.40);
-        line([a,[-.58,.02,.28],[-.08,.19,.28],[.14,.46,.28],d],tint(amber,.78),lens*.0058,bench);
+        line([a,[-.58,.02,.28],[-.08,.19,.28],[.14,.46,.28],d],tint(amber,.82),Math.max(2.2,lens*.0074),bench);
         for(let i=0;i<8;i++) {
           const k=i/12;
           line([[-1.26+k*.56,.55+k*.65,.29],[-.65+k*.76,.36+k*.66,.29]],tint(amber,.16),.7,bench);
@@ -560,7 +663,7 @@
         poly([[-3.6,-2.12,.2],[1.6,-2.17,.2],[1.77,.83,.2],[-.72,1.62,.2],[-3.48,.98,.2]],'#0a0b0e',ending*.91);
         poly([[-1.68,-1.01,.31],[1.38,-1.02,.31],[1.56,-.79,.31],[1.40,.87,.31],[1.13,1.09,.31],[-1.69,1.15,.31]],'#232427',ending*.85);
         poly([[-1.62,-.97,.24],[1.31,-.98,.24],[1.47,-.76,.24],[1.33,.80,.24],[1.11,1.00,.24],[-1.62,1.02,.24]],'#0b0c0e',ending);
-        line([[-1.62,-.97,.24],[1.31,-.98,.24],[1.47,-.76,.24]],'#c9c7b6',1.2,ending*.57);
+        line([[-1.62,-.97,.24],[1.31,-.98,.24],[1.47,-.76,.24]],'#bdbbab',2.2,ending*.47);
       }
       const relay=rimRoute[scene].map((v,i)=>jump(v,rimRoute[scene+1][i],t).concat([.87-i*.13]));
       const launch=P(...relay[0]), destination=P(...relay[relay.length-1]);
@@ -601,13 +704,13 @@
     const xf=compact?.51+firstLift*.027:mix(left.x,right.x,t);
     const yf=mix(left.y,right.y,t)-(.22*firstLift);
     const scale=placeScale()*mix(left.s,right.s,t)*(1-.11*firstLift);
-    const ox=width*xf+activeX*9,oy=height*yf+wv+activeY*6;
+    const ox=width*xf+activeX*9,oy=height*(compact?.60:1)*yf+wv+activeY*6;
     const vein=parallaxVein[scene].map(([x,y],i) =>
       [mix(x,parallaxVein[scene+1][i][0],t),mix(y,parallaxVein[scene+1][i][1],t)]);
     const lean=resting?0:activeX*.018+wv*.007, bend=vein[compact?6:3];
     const registerX=ox+scale*(bend[0]*Math.cos(lean)-bend[1]*Math.sin(lean));
     const registerY=oy+scale*(bend[0]*Math.sin(lean)+bend[1]*Math.cos(lean));
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.setTransform(renderDpr,0,0,renderDpr,0,0);
     ctx.globalAlpha=1;ctx.clearRect(0,0,width,height);
     observatory(scene,t,p,ox,oy,registerX,registerY);
     ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.rotate(lean);
@@ -636,7 +739,7 @@
     }
     if(imageReady && scene===0 && t<.94) {
       const print=smooth((local-.01)/.26) * (1-t)**2 * smooth((now-mothMixSince)/480);
-      const a=reduce.matches?(nearest===0?.9:0):(.12+.74*print)*(1-t)**1.85;
+      const a=reduce.matches?(nearest===0?.82:0):(.51+.34*print)*(1-t)**1.85;
       if(a>.01) {
         ctx.globalAlpha=a;
         ctx.drawImage(mothImage,-370,-171);
@@ -672,6 +775,7 @@
     }
     ctx.restore();ctx.globalAlpha=1;
 
+    cameraRaster.project(width,height,dpr);
     if (canvas.dataset.ready!=='true') canvas.dataset.ready='true';
     if (canvas.dataset.stage!==names[nearest]) canvas.dataset.stage=names[nearest];
     const quant=(p/4).toFixed(3);
@@ -714,6 +818,7 @@
   }
   if(document.fonts) document.fonts.ready.then(() => {
     paintAtlas();
+    cameraRaster.makeType();
     scheduleGeom();
   });
   mothImage.addEventListener('load',() => {

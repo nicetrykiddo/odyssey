@@ -9,9 +9,9 @@
   <title>nicetrykiddo</title>
   <link rel="icon" href="./art/mark.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./film.css?v=aperture-type-1">
-  <script defer src="./film.js?v=aperture-type-1"></script>
-  <noscript><style>.film-stage{position:absolute;inset:0 0 auto}.beat:not(.opening){min-height:auto;padding-block:5rem}</style></noscript>
+  <link rel="stylesheet" href="./film.css?v=full-frame-ascii-1">
+  <script defer src="./film.js?v=full-frame-ascii-1"></script>
+  <noscript><style>.film-stage{position:absolute;inset:0 0 auto}.chapter-poster{display:block;background-image:var(--chapter-art)}</style></noscript>
 </head>
 <body>
 <a class="skip" href="#research">Skip to research</a>
@@ -20,8 +20,8 @@
     <div class="stage-grain"></div>
     <canvas id="film-canvas" width="1200" height="720"></canvas>
     <picture class="stage-poster">
-      <source media="(max-width: 780px)" srcset="./art/observatory-opening-portrait.webp" width="390" height="480">
-      <img class="stage-fallback" src="./art/observatory-opening-wide.webp" alt="" width="1440" height="900" fetchpriority="high">
+      <source media="(max-width: 780px)" srcset="./art/observatory-opening-portrait.webp?v=full-frame-ascii-1" width="390" height="844">
+      <img class="stage-fallback" src="./art/observatory-opening-wide.webp?v=full-frame-ascii-1" alt="" width="1440" height="900" fetchpriority="high">
     </picture>
     <div class="stage-vignette"></div>
   </div>
@@ -33,6 +33,7 @@
       </div>
     </section>
     <section class="beat" id="research" data-beat="boundary" aria-labelledby="research-title" tabindex="-1">
+      <div class="chapter-poster" aria-hidden="true"></div>
       <span id="gitea" class="anchor-alias" aria-hidden="true"></span>
       <div class="beat-inner left">
         <h2 id="research-title">Research</h2>
@@ -44,6 +45,7 @@
       </div>
     </section>
     <section class="beat" id="projects" data-beat="checkpoint" aria-labelledby="projects-title">
+      <div class="chapter-poster" aria-hidden="true"></div>
       <span id="contextforge" class="anchor-alias" aria-hidden="true"></span>
       <div class="beat-inner right">
         <h2 id="projects-title">Projects</h2>
@@ -55,6 +57,7 @@
       </div>
     </section>
     <section class="beat" id="arena" data-beat="arena" aria-labelledby="arena-title">
+      <div class="chapter-poster" aria-hidden="true"></div>
       <div class="beat-inner left">
         <h2 id="arena-title"><a href="https://ctftime.org/team/421037" aria-label="movrax60 on CTFtime">movrax60</a></h2>
         <table class="results" aria-label="Selected movrax60 team placements"><tbody>
@@ -65,6 +68,7 @@
       </div>
     </section>
     <section class="beat closing" id="contact" data-beat="signature" aria-labelledby="contact-title">
+      <div class="chapter-poster" aria-hidden="true"></div>
       <div class="beat-inner left">
         <h2 id="contact-title" class="visually-hidden">Contact</h2>
         <ul class="contact">
