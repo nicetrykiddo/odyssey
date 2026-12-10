@@ -1,0 +1,145 @@
+/* Field journal motion. Native navigation and layout stay in charge. */
+:root {
+  --motion-ease: cubic-bezier(.2,.75,.22,1);
+  --motion-quick: 160ms;
+  --motion-settle: 320ms;
+  --motion-line: color-mix(in srgb, var(--lime) 72%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* All actual links and controls have a press state, including on touch. */
+  a:not(.skip), button {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate, scale;
+    transition-duration: var(--motion-quick);
+    transition-timing-function: var(--motion-ease);
+  }
+
+  a:not(.skip):active, button:active {
+    scale: .97;
+    translate: 0 1px;
+    transition-duration: 65ms;
+  }
+
+  :is(.masthead nav a, .chapter-index a, .brand, .return, .kit-list a, .small-link, .foot a, .colophon a) {
+    position: relative;
+  }
+
+  :is(.masthead nav a, .chapter-index a, .brand, .return, .kit-list a, .small-link, .foot a, .colophon a)::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 19%;
+    height: 1px;
+    background: var(--motion-line);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 240ms var(--motion-ease);
+    pointer-events: none;
+  }
+
+  :is(.masthead nav a, .chapter-index a, .brand, .return, .kit-list a, .small-link, .foot a, .colophon a):focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  :is(.text-link, .source, .action, .switch, .contact-links a):focus-visible {
+    box-shadow: 0 2px 0 var(--motion-line);
+  }
+
+  :is(.records li, .kit-list > div, .results tbody tr, .facts > div, .other-builds > a, .contact-links > a) {
+    transition: background-color var(--motion-settle) var(--motion-ease), border-color var(--motion-settle) var(--motion-ease);
+  }
+
+  :is(.records li, .kit-list > div, .facts > div, .other-builds > a, .contact-links > a):is(:focus-within, :active) {
+    background-color: color-mix(in srgb, var(--lime) 7%, transparent);
+  }
+
+  :is(.records a, .other-builds a, .contact-links a):active {
+    scale: .99;
+  }
+
+  :is(.specimen, .diagram, .plate) {
+    transition: border-color var(--motion-settle) var(--motion-ease), box-shadow 420ms var(--motion-ease);
+  }
+
+  :is(.specimen, .diagram, .plate):focus-within {
+    border-color: var(--motion-line);
+    box-shadow: inset 0 0 24px color-mix(in srgb, var(--lime) 10%, transparent);
+  }
+
+  .plate-field::after {
+    content: "";
+    position: absolute;
+    inset: 9% 0;
+    pointer-events: none;
+    background: linear-gradient(transparent 45%, color-mix(in srgb, var(--lime) 11%, transparent) 50%, transparent 55%);
+    transform: translateY(-20%);
+    opacity: 0;
+    transition: transform 650ms var(--motion-ease), opacity 350ms var(--motion-ease);
+    mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
+  }
+
+  .specimen:focus-within .plate-field::after {
+    transform: translateY(13%);
+    opacity: 1;
+  }
+
+  :is(.identity, .intro h1 > *, .intro .lede, .intro .action, .hero .kicker, .hero .dek, .hero > div > h1 > *) {
+    animation: odyssey-text-in 590ms var(--motion-ease) both;
+  }
+
+  :is(.intro h1 > em, .hero h1 > em) { animation-delay: 65ms; }
+  :is(.intro .lede, .hero .dek) { animation-delay: 115ms; }
+  .intro .action { animation-delay: 155ms; }
+
+  /* Give actual chapter copy and individual entries their own scroll rhythm. */
+  @supports (animation-timeline: view()) {
+    :is(.section-lead h2, .section-lead > p, .feature-text > :is(h3,p), .records li,
+        .results tbody tr, .kit-list > div, .footer-inner h2, .contact-links > a,
+        .facts > div, .narrative .source, .tail > :is(.eyebrow,.switch)) {
+      animation: odyssey-entry linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :is(.masthead nav a, .chapter-index a, .brand, .return, .kit-list a, .small-link, .foot a, .colophon a):hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  :is(.records li, .kit-list > div, .results tbody tr, .facts > div, .other-builds > a, .contact-links > a):hover {
+    background-color: color-mix(in srgb, var(--lime) 6%, transparent);
+  }
+
+  :is(.identity, h1, h2, h3, .lede, .dek, .copy p, .feature-text > p, .rec-main strong, .results tbody th, .kit-list dt) {
+    transition: color var(--motion-settle) var(--motion-ease), text-shadow var(--motion-settle) var(--motion-ease);
+  }
+
+  :is(.identity, h1, h2, h3, .lede, .dek, .copy p, .feature-text > p, .rec-main strong, .results tbody th, .kit-list dt):hover {
+    color: var(--paper);
+    text-shadow: 0 0 .8em color-mix(in srgb, var(--lime) 22%, transparent);
+  }
+
+  :is(.specimen, .diagram, .plate):hover {
+    border-color: var(--motion-line);
+    box-shadow: inset 0 0 26px color-mix(in srgb, var(--lime) 10%, transparent);
+  }
+
+  .specimen:hover .plate-field::after {
+    transform: translateY(13%);
+    opacity: 1;
+  }
+}
+
+@keyframes odyssey-text-in {
+  from { opacity: .84; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes odyssey-entry {
+  from { translate: 0 12px; }
+  to { translate: 0 0; }
+}
