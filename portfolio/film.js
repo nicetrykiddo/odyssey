@@ -177,6 +177,147 @@
   let width=0,height=0,dpr=1, compact=false, anchors=[], visible=true, frame=0, dirty=true;
   let lastPaint=0, lastScroll=0, recentCost=0, thin=false, pointerX=0,pointerY=0, activeX=0,activeY=0;
   let cachedView=null;
+  // Aperture Type: live HTML is the projection surface. The scene clock
+  // moves the actual letters; the canvas never stands in for readable copy.
+  function setupType() {
+    const identity = document.querySelector('#hero-title');
+    const target = 'h1, h2:not(.visually-hidden), .beat-inner a, .results th, .results td';
+    const heroLetters = [];
+    beats.forEach(beat => {
+      const items = [...beat.querySelectorAll(target)].filter(el => !el.querySelector('a'));
+      items.forEach((el,row) => {
+        const spoken = el.textContent.replace(/\s+/g,' ').trim();
+        if (!spoken) return;
+        if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label',spoken);
+        const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) if (/\S/.test(walker.currentNode.data)) nodes.push(walker.currentNode);
+        const total = Math.max(1,nodes.reduce((sum,n)=>sum+Array.from(n.data.replace(/\s/g,'')).length,0)-1);
+        let index = 0;
+        el.classList.add('type-target');
+        el.style.setProperty('--type-row', String(Math.min(row,4)));
+        for (const node of nodes) {
+          const replaced = document.createDocumentFragment();
+          for (const piece of node.data.split(/(\s+)/)) {
+            if (!piece) continue;
+            if (!/\S/.test(piece)) {
+              replaced.append(document.createTextNode(piece));
+              continue;
+            }
+            const word = document.createElement('span');
+            word.className = 'type-word';
+            word.setAttribute('aria-hidden','true');
+            for (const ch of Array.from(piece)) {
+              const glyph = document.createElement('span');
+              const ink = document.createElement('span');
+              const rank = index/total;
+              glyph.className = 'type-glyph';
+              glyph.style.setProperty('--type-order',rank.toFixed(3));
+              glyph.style.setProperty('--type-fan',(rank*2-1).toFixed(3));
+              glyph.style.setProperty('--type-step',String(index++));
+              ink.className = 'type-ink';
+              ink.textContent = ch;
+              glyph.append(ink);
+              word.append(glyph);
+              if (el===identity) heroLetters.push(ink);
+            }
+            replaced.append(word);
+          }
+          node.replaceWith(replaced);
+        }
+      });
+    });
+    beats.forEach(beat => {
+      for (const link of beat.querySelectorAll('a.type-target')) {
+        let release;
+        const clear = () => {
+          window.clearTimeout(release);
+          delete link.dataset.typePressed;
+        };
+        link.addEventListener('pointerdown',event => {
+          if (reduce.matches || event.button !== 0) return;
+          clear();
+          link.dataset.typePressed='true';
+          release=window.setTimeout(clear,225);
+        },{passive:true});
+        link.addEventListener('pointercancel',clear,{passive:true});
+      }
+    });
+    document.documentElement.dataset.typeReady = 'true';
+    const nodes = beats.map(el=>el.querySelector('.beat-inner'));
+    const windows = [];
+    const recorded = [];
+    let introDone = false, nextSweep = 0, lastSweep = [];
+    function measure(start, view) {
+      nodes.forEach((node,i) => {
+        if (!node) return;
+        const box = node.getBoundingClientRect(), top = box.top+start, bottom = box.bottom+start;
+        const inStart = Math.min(anchors[i]-view*.39,top-view*.96);
+        const inEnd = Math.max(inStart+view*.26,Math.min(anchors[i]+view*.05,top-view*.43));
+        const outStart = Math.max(anchors[i]+view*.13,top-view*.3);
+        const outEnd = Math.max(outStart+view*.22,Math.min((anchors[i+1]??Infinity)-view*.025,bottom+view*.04));
+        windows[i] = {inStart,inEnd,outStart,outEnd};
+      });
+    }
+    function sweep(heavy) {
+      lastSweep.forEach(a=>a.cancel());
+      lastSweep = heroLetters.flatMap((ink,i) => {
+        if (!ink.animate) return [];
+        const height = heavy ? (i<7 ? -20 : 19) : -7;
+        const skew = heavy ? (i<7 ? -10 : 8) : -3;
+        return [ink.animate([
+          {offset:0, transform:'none'},
+          {offset:.31,transform:`translate3d(0,${height}px,0) rotateX(${skew}deg)`,color:'#fff2d5',
+            textShadow:heavy?'0 0 15px #f7bd7370':'0 0 10px #f7bd7350'},
+          {offset:.69,transform:heavy?'translate3d(0,3px,0) rotateX(2deg)':'translate3d(0,1px,0)'},
+          {offset:1,transform:'none'},
+        ],{duration:heavy?550:390,delay:(heavy?70:0)+i*(heavy?30:36),easing:'cubic-bezier(.22,.72,.24,1)'})];
+      });
+      if(identity) {
+        identity.classList.toggle('type-scanning',heavy);
+        identity.classList.toggle('type-idle-scan',!heavy);
+      }
+    }
+    function update(p,now,pageTop) {
+      if (reduce.matches) return;
+      const active = Math.round(p);
+      beats.forEach((beat,i) => {
+        const w=windows[i];
+        if (!w) return;
+        const lens=smooth(clamp((pageTop-w.inStart)/(w.inEnd-w.inStart)));
+        const enter=i===0?1:lens;
+        const leave=i===beats.length-1?0:smooth(clamp((pageTop-w.outStart)/(w.outEnd-w.outStart)));
+        const shutter=clamp(.50+(p-i)*1.22,-.4,1.45);
+        const state=leave>.035?'away':enter<.99?'enter':active===i?'hold':'ready';
+        const a=enter.toFixed(3),b=leave.toFixed(3),c=shutter.toFixed(2);
+        const signature=a+'|'+b+'|'+c+'|'+state;
+        if (recorded[i]===signature) return;
+        recorded[i]=signature;
+        beat.style.setProperty('--type-enter',a);
+        beat.style.setProperty('--type-out',b);
+        beat.style.setProperty('--type-shutter',c);
+        beat.dataset.typeState=state;
+        beat.dataset.typeProgress=a;
+      });
+      if (!introDone) {
+        introDone=true;
+        if (p<.035) sweep(true);
+        nextSweep=now+4900;
+      } else if (now > nextSweep && p<.035 && now-lastScroll>650) {
+        sweep(false);
+        nextSweep=now+4820;
+      }
+    }
+    reduce.addEventListener('change',() => {
+      if (reduce.matches) {
+        lastSweep.forEach(a=>a.cancel());
+        identity?.classList.remove('type-scanning','type-idle-scan');
+      }
+    });
+    return {measure,update};
+  }
+  const apertureType = setupType();
+
   function geom() {
     const rect=canvas.getBoundingClientRect();
     if (rect.width<2 || rect.height<2) return;
@@ -190,6 +331,7 @@
       return clamp(pageTop+r.top+Math.min(r.height*.24,innerHeight*.24)-innerHeight*(compact?.39:.51),0,maxScroll);
     });
     for(let i=1;i<anchors.length;i++) anchors[i]=Math.max(anchors[i],anchors[i-1]+1);
+    apertureType.measure(pageTop,innerHeight);
     cachedView=stage.getBoundingClientRect();
     dirty=true; request();
   }
@@ -444,6 +586,7 @@
     lastPaint=now;dirty=false;
     const p=sceneProgress(scrollY), scene=Math.min(3,Math.floor(p)), local=p-scene;
     const nearest=Math.min(4,Math.round(p));
+    apertureType.update(p,now,scrollY);
     const t=reduce.matches?(nearest===scene?0:1):smooth((local-.17)/.67);
     const resting=reduce.matches || p>3.90;
     const live=!resting && now-lastScroll>138;
