@@ -1,54 +1,40 @@
-# nicetrykiddo / portfolio
+# Odyssey / The Edge of Trust
 
-A dark editorial field journal for Garv's security research, software projects, and competitive work with movrax60. This directory is a standalone static site. It does not depend on the `nicetrykiddo` Git pointer elsewhere in Odyssey.
+A dark, scroll-driven portfolio for Garv / `nicetrykiddo`. Research, projects, competition and contact live in one document.
 
-## Preview
+## Run locally
 
-From the repository root, run:
+From the Odyssey repository root:
 
 ```sh
 python3 -m http.server 8080
 ```
 
-Open <http://127.0.0.1:8080/portfolio/>. The two case studies are directly addressable at `portfolio/research/gitea.html` and `portfolio/projects/contextforge.html`. Hosting only this directory also works; the site uses relative internal links.
+Open <http://127.0.0.1:8080/portfolio/>. The old Gitea and ContextForge URLs lead to `#gitea` and `#contextforge` on the main page.
 
-## Design plan
+## The Service Cut
 
-1. Open with an actual hook and one memorable subject: an engraved hawkmoth, seen in print and ASCII. Keep the name, research focus, and first link available before any animation.
-2. Give the three disclosures a human-readable index and primary links. Make selected projects and CTF team results distinct editorial beats instead of repeating the same card. Include a practical toolkit and a direct way to find the author.
-3. Use scroll to introduce text and plates; use slow idle motion and fast hover feedback within the art. Keep normal native scrolling, keyboard navigation, stable layout, and readable static output when motion or scripts are off.
-4. Check the home page and direct case routes at wide desktop, narrow phone and in-between widths. Exercise the work links, specimen controls, back navigation, keyboard, touch, reduced motion, and no JavaScript. Inspect page captures, not only DOM assertions.
+The design follows one camera through an inspection passage: an ASCII hawkmoth above a light table, a glass partition, a checkpoint workbench, an arena bay and an engraved exit plate. The moth’s wing vein is meant to become the edge of the partition and carry the viewer forward. Each location needs its own silhouette and practical light, but the route should feel continuous in both scroll directions. See the [reference notes](../REFERENCES.md) for the visual studies.
 
-## Skills, frameworks, libraries, and tools
+- `index.html` owns copy, evidence links and section anchors. To replace placeholder headlines or short captions, edit the text inside the matching `data-beat` section. Keep the section attributes, IDs and source links in place.
+- `film.js` owns the Canvas2D stage, scroll state and glyph rendering. The design calls for a shared camera and layered occlusion, not separate scenes that fade into one another.
+- `film.css` owns responsive framing, text placement, and the motion-off layout. The text and evidence links are HTML, independent of the canvas.
 
-| Area | Best fit for this portfolio | Use something heavier when… |
-| --- | --- | --- |
-| Art direction and writing | Editorial hierarchy, short hooks, typography, ASCII illustration, Figma or pen-and-paper storyboards | Blender is a good choice if the visual depends on an original 3D model, lighting or camera work. |
-| Layout and publishing | Semantic HTML, CSS Grid, responsive typography and native links; no client framework needed | Astro is a good upgrade for many case studies, shared layouts and content collections. React or Next.js earns its place for an actual application layer. |
-| Motion | CSS transitions and keyframes, Intersection Observer and reduced-motion queries | GSAP fits long coordinated scroll timelines; Anime.js works for more involved SVG sequences; Three.js is for a genuinely 3D scene. |
-| UI and data | Native controls and readable tables; choose custom visuals only where they help the work | React Bits, Kokonut UI, and Watermelon UI are references to evaluate for React interfaces; Apache ECharts fits an interactive results archive, not a short list. |
-| Quality and polish | Playwright, Chromium, axe-core, keyboard testing, screenshot review and browser DevTools | Add WebKit, Firefox and physical phone testing when cross-browser confidence matters. |
+No frontend build or runtime package install is required.
 
-## Reference interpretation
+## Review gates
 
-The existing [reel-by-reel notes](../REFERENCES.md) supply the detailed source-to-check mapping. This version uses their intent: a clear hook, rapid control feedback, a subject that stays anchored between visual states, distinct projects, natural scrolling, and motion that never hides the work. Those earlier notes are not a test report for this build.
+The reference and design pass hands the shot plan to environment and motion implementation. A separate visual reviewer and browser QA check the result after each handoff:
 
-Igloo's production team described using distinct silhouettes in its [case study](https://www.awwwards.com/igloo-inc-case-study.html). This design takes the composition principle rather than recreating the ice or 3D scene. [Unslop Anything](https://github.com/erkamyaman/unslop-anything) served as a visual review reference, not as a runtime dependency.
+1. **Greyscale pass:** Inspect opening-to-partition frames on desktop and portrait. The space should read before color, text or particles; the shared edge should be visible at the midpoint.
+2. **Motion pass:** Scroll forward, reverse mid-handoff and jump directly to research. Confirm the same camera path and landmarks without a blank frame or scroll lock.
+3. **Full passage:** Check all five shots together. Confirm that the bench, arena and exit read as different places along one route, with a separate portrait composition and a usable still.
+4. **Browser sweep:** Inspect desktop, standard portrait and short/narrow screens. Exercise wheel, touch, keyboard, links and history; check zoom, reduced motion, disabled JavaScript and blocked artwork. Re-run on the exact revision intended for delivery.
 
-## Browser regression checks
-
-The optional test under `qa/` is development-only. The published site has no Playwright or npm runtime dependency.
+With Playwright and Chromium installed, run from the repo root:
 
 ```sh
-python -m pip install playwright
-python -m playwright install chromium
-python portfolio/qa/browser_check.py --shots /tmp/odyssey-shots
+python3 portfolio/qa/browser_check.py --shots /tmp/odyssey-film-shots
 ```
 
-Pass `--axe /path/to/axe.min.js` to include the automated accessibility audit. A local Chromium binary can be selected with `--executable`.
-
-### Verified in this build
-
-Chromium passed all 18 check groups. The index and both case studies were tested at 13 widths from 320 to 1920 CSS pixels. Six automated axe WCAG A/AA scans (three pages at two widths) reported zero violations. Navigation, case history, 200% zoom, touch, keyboard, rapid mode switching, no JavaScript, missing artwork, reduced motion, scroll reveals, idle and hover motion passed. The test also compares the two specimen silhouettes. Desktop and phone screenshots were manually inspected after fixing the ASCII renderer, arrow glyphs, and headline spacing.
-
-These are cloud browser and emulation results. Physical devices, Safari, and Firefox were not part of this run.
+Use `--executable` to specify a Chromium binary or `--axe` to supply a local axe-core script. The automated checks complement, rather than replace, review of motion and captures.
