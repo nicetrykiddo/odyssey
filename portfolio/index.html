@@ -9,8 +9,8 @@
   <title>nicetrykiddo</title>
   <link rel="icon" href="./art/mark.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./film.css?v=evidence-dossiers-1">
-  <script defer src="./film.js?v=full-frame-ascii-1"></script>
+  <link rel="stylesheet" href="./film.css?v=shutter-4">
+  <script defer src="./film.js?v=shutter-4"></script>
   <noscript><style>.film-stage{position:absolute;inset:0 0 auto}.chapter-poster{display:block;background-image:var(--chapter-art)}</style></noscript>
 </head>
 <body>
@@ -29,7 +29,13 @@
     <section class="beat opening" data-beat="moth" aria-labelledby="hero-title">
       <div class="beat-inner left">
         <h1 id="hero-title" class="identity" aria-label="nicetrykiddo"><span>NICETRY</span><span>KIDDO</span></h1>
-        <a class="route route-main" href="#research">Research</a>
+        <div class="opening-actions">
+          <a class="route route-main" href="#research">Research</a>
+          <div class="shutter-control" hidden>
+            <button class="route shutter-button" type="button" aria-pressed="false" id="shutter-toggle">Scan</button>
+            <input id="shutter-angle" class="shutter-angle" type="range" min="0" max="100" value="50" aria-label="Shutter angle">
+          </div>
+        </div>
       </div>
     </section>
     <section class="beat" id="research" data-beat="boundary" aria-labelledby="research-title" tabindex="-1">

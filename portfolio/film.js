@@ -96,7 +96,7 @@
       canvas.dataset.asciiCols=String(columns);canvas.dataset.asciiRows=String(rows);
       painted=false;
     }
-    function project(w,h,pixelRatio) {
+    function project(w,h,pixelRatio,field) {
       const sw=columns*2,sh=rows*2;
       meter.drawImage(world,0,0,sw,sh);
       const raw=meter.getImageData(0,0,sw,sh).data;
@@ -115,8 +115,15 @@
           const detail=Math.max(Math.abs(horiz),Math.abs(vert));
           // A little sample headroom keeps veins and glass edges continuous
           // without making the diffuse shadows as loud as the focal subject.
-          const luminance=average+(high-average)*.37;
-          if(luminance<13.2+thresholds[k]*4.1 && detail<12) continue;
+          const ux=x/columns,uy=y/rows;
+          const slit=field.y+(ux-field.x)*(field.angle-.5)*1.24;
+          const offset=Math.abs(uy-slit);
+          const slitEdge=clamp(1-offset/.11);
+          const rim=field.tap>=0?Math.max(0,1-Math.abs(Math.hypot(ux-field.tapX,uy-field.tapY)-field.tap*.30)*39)*(1-field.tap):0;
+          const ambient=average+(high-average)*.37;
+          if (ambient<19.4+thresholds[k]*3.5 && detail<9) continue;
+          const luminance=clamp(ambient*(1+field.strength*(slitEdge*1.49-.54))+rim*detail*.42,0,255);
+          if(luminance<15.6+thresholds[k]*3.5 && detail<9) continue;
           let glyph=clamp(Math.floor((luminance-8)*.115+detail*.018+thresholds[k]),1,10);
           if(detail>13 && detail>luminance*.46 && glyph<7) {
             const u=Math.abs(horiz),v=Math.abs(vert);
@@ -264,6 +271,57 @@
       segment(signature,r.u,r.flight*6);
     return {x:xy[0],y:xy[1],l:.49+r.shift*.42,c:id%4?5:6};
   }));
+  // The same shutter examines six distinct pieces of work. These are
+  // composed illustrations of the credits, not generic adjacent cards.
+  const exhibits = {
+    gitea:{beat:1,shape:[
+      [[-257,-38],[-56,-139],[243,-71],[37,34],[-257,-38]],
+      [[-257,44],[-56,-58],[243,11],[37,118],[-257,44]],
+      [[-221,-31],[-221,49]],[[201,-54],[201,27]]
+    ]},
+    jenkins:{beat:1,shape:[
+      [[-207,126],[-207,-104],[-64,-104],[-64,126],[-207,126]],
+      [[66,126],[66,-126],[207,-126],[207,126],[66,126]],
+      [[-175,-71],[-98,-71],[-98,97],[-175,97]],
+      [[99,-93],[176,-93],[176,96],[99,96]],
+      [[-207,126],[207,126]],[[-111,11],[-31,11],[6,-38],[45,41],[99,41]]
+    ]},
+    librenms:{beat:1,shape:[
+      [[-248,109],[-248,-119]],[[-248,109],[249,109]],
+      [[-241,78],[-177,77],[-161,27],[-126,27],[-92,53],[-63,-34],[-28,15],[0,15],[38,-77],[70,55],[102,-6],[131,-6],[161,75],[247,75]],
+      [[-236,88],[-176,88],[-148,60],[-104,86],[-61,41],[-27,77],[8,64],[37,-29],[67,88],[126,61],[158,85],[240,85]],
+      [[-238,-72],[-216,-72]],[[-238,-30],[-216,-30]],[[-238,14],[-216,14]]
+    ]},
+    contextforge:{beat:2,shape:[
+      [[-258,36],[-187,36],[-136,-53],[-51,-53],[-9,57],[86,57],[125,-5],[241,-5]],
+      [[-258,22],[-233,36],[-258,51]],[[-154,-64],[-137,-84],[-118,-62]],
+      [[-17,49],[-9,77],[17,57]],[[230,-22],[255,-5],[230,13]]
+    ]},
+    frostbite:{beat:2,shape:Array.from({length:6},(_,arm)=>{
+      const angle=arm*Math.PI/3-Math.PI/2, c=Math.cos(angle),s=Math.sin(angle);
+      const rotate=(a,b)=>[a*c-b*s,a*s+b*c];
+      return [[13,0],[133,0],[91,0],[63,32],[91,0],[63,-32]].map(([a,b])=>rotate(a,b));
+    })},
+    luatools:{beat:2,shape:[
+      [[-244,68],[-169,-99],[171,-99],[244,68],[-244,68]],
+      [[-244,68],[-244,95],[244,95],[244,68]],
+      [[-153,-57],[-101,-17],[-151,24]],[[-80,24],[-4,24]],
+      [[52,-49],[113,-49],[113,18],[52,18],[52,-49]],
+      [[145,-38],[179,-38]],[[151,-6],[185,-6]],[[160,25],[192,25]]
+    ]},
+  };
+  for (const [name,item] of Object.entries(exhibits)) {
+    item.ink = item.beat===2?'#edbf86':'#d8e6d3';
+    item.points=mk(seeds.map((r,i)=>{
+      const edge=item.shape[i%item.shape.length],xy=segment(edge,r.u,r.flight*(i%5?3:8));
+      return {x:xy[0],y:xy[1],l:.49+r.shift*.49,c:item.beat===2?4:5};
+    }));
+  }
+  function drawExhibit(item,a) {
+    for(const [i,path] of item.shape.entries())
+      stroke(path,item.ink,(i===2?.87:.69)*a,i===2?2.9:1.85,i===3?[4,3]:null);
+  }
+
   let pointsMoth=fallbackMoth();
   const frames = [pointsMoth,pointsBoundary,pointsCheckpoint,pointsArena,pointsSignature];
   if (!pointsMoth) return;
@@ -275,7 +333,7 @@
   // moves the actual letters; the canvas never stands in for readable copy.
   function setupType() {
     const identity = document.querySelector('#hero-title');
-    const target = 'h1, h2:not(.visually-hidden), .beat-inner a, .results th, .results td';
+    const target = 'h1, h2:not(.visually-hidden), .beat-inner a, .beat-inner summary, .beat-inner button, .results th, .results td';
     const heroLetters = [];
     beats.forEach(beat => {
       const items = [...beat.querySelectorAll(target)].filter(el => !el.querySelector('a'));
@@ -322,7 +380,7 @@
       });
     });
     beats.forEach(beat => {
-      for (const link of beat.querySelectorAll('a.type-target')) {
+      for (const link of beat.querySelectorAll(':is(a,button,summary).type-target')) {
         let release;
         const clear = () => {
           window.clearTimeout(release);
@@ -412,6 +470,7 @@
   }
   const apertureType = setupType();
 
+  const readingBounds=[];
   function geom() {
     const rect=canvas.getBoundingClientRect();
     if (rect.width<2 || rect.height<2) return;
@@ -424,6 +483,7 @@
     const maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
     anchors=beats.map((el,i) => {
       const r=el.getBoundingClientRect();
+      readingBounds[i]={top:pageTop+r.top,bottom:pageTop+r.bottom};
       return clamp(pageTop+r.top+Math.min(r.height*.24,innerHeight*.24)-innerHeight*(compact?.39:.51),0,maxScroll);
     });
     for(let i=1;i<anchors.length;i++) anchors[i]=Math.max(anchors[i],anchors[i-1]+1);
@@ -531,10 +591,10 @@
   const obsCache={key:'',w:0,h:0};
   const tint = (a, alpha = 1) => 'rgba('+a.map(v=>Math.round(v)).join(',')+','+alpha+')';
   const jump = (a,b,t) => a.map((v,i)=>mix(v,b[i],t));
-  function observatory(scene,t,p,originX,originY,registerX,registerY) {
+  function observatory(scene,t,p,originX,originY,registerX,registerY,field) {
     if(!obs) return;
     const res=compact?.72:.60, W=Math.ceil(width*res), H=Math.ceil(height*res);
-    const ck=[W,H,(p*190)|0,originX>>2,originY>>2,registerX>>2,registerY>>2].join(':');
+    const ck=[W,H,(p*190)|0,originX>>2,originY>>2,registerX>>2,registerY>>2,(field.strength*18)|0,(field.angle*28)|0,(field.y*22)|0].join(':');
     if(obsCache.key!==ck) {
       if(W!==obsCache.w||H!==obsCache.h){observatorySurface.width=W;observatorySurface.height=H;}
       Object.assign(obsCache,{key:ck,w:W,h:H});
@@ -610,10 +670,11 @@
         slit.addColorStop(0,'#090a0e');slit.addColorStop(.46,'#131217');slit.addColorStop(.53,'#654b33');slit.addColorStop(.61,'#100e13');slit.addColorStop(1,'#080a0d');
         obs.fillStyle=slit;obs.fillRect(-rx,-ry,rx*2,ry*2);
         obs.strokeStyle=tint([242,211,164],.82);obs.lineWidth=Math.max(1,lens*.008);
-        const apertureY=ry*(.16-.23*travel);
-        obs.beginPath();obs.moveTo(-rx,apertureY+ry*.18);obs.lineTo(rx,apertureY-ry*.14);obs.stroke();
+        const apertureY=ry*(.16-.23*travel+field.strength*(field.angle-.5)*.69);
+        const pitch=(.17+field.strength*(field.angle-.5)*1.12)*ry;
+        obs.beginPath();obs.moveTo(-rx,apertureY+pitch);obs.lineTo(rx,apertureY-pitch);obs.stroke();
         obs.fillStyle='#0a0a0e';obs.beginPath();
-        obs.moveTo(-rx,apertureY+ry*.23);obs.lineTo(rx,apertureY-ry*.087);obs.lineTo(rx,ry);obs.lineTo(-rx,ry);obs.closePath();obs.fill();
+        obs.moveTo(-rx,apertureY+pitch+ry*.05);obs.lineTo(rx,apertureY-pitch+ry*.05);obs.lineTo(rx,ry);obs.lineTo(-rx,ry);obs.closePath();obs.fill();
         obs.restore();obs.restore();
       }
       const facet=smooth((p-.36)/.50)*(1-smooth((p-1.35)/.52));
@@ -680,6 +741,154 @@
     ctx.globalAlpha=1;ctx.drawImage(observatorySurface,0,0,width,height);
   }
 
+  const shutterButton=document.querySelector('#shutter-toggle');
+  const shutterAngle=document.querySelector('#shutter-angle');
+  const shutterControl=shutterButton?.closest('.shutter-control');
+  const artifactCards=[...document.querySelectorAll('details[data-artifact]')];
+  const lenses=names.map(()=>({name:'',from:'',at:-Infinity}));
+  let hoverCard=null, sliderHeld=false, shutterLocked=false, shutterValue=.5;
+  let restX=.5, restY=.4, fieldPower=0, fieldAngle=.5, fieldY=.43, lastCut=-Infinity, cursorIn=false;
+  let clickX=.5, clickY=.45;
+
+  function setShutter(locked) {
+    shutterLocked=locked;
+    stage.dataset.inspectionStarted='true';
+    if(shutterButton) shutterButton.setAttribute('aria-pressed',String(locked));
+    lastCut=performance.now();
+    clickX=compact?.54:.72;clickY=compact?.28:.47;
+    dirty=true;request();
+  }
+  function requestExhibit() { dirty=true;request(); }
+  if(shutterButton && shutterAngle) {
+    shutterButton.addEventListener('click',()=>setShutter(!shutterLocked));
+    let touchStartValue=null;
+    shutterAngle.addEventListener('pointerdown',event=>{
+      if(event.pointerType==='touch') touchStartValue=shutterAngle.value;
+      sliderHeld=true;
+      requestExhibit();
+    },{passive:true});
+    shutterAngle.addEventListener('pointerup',()=>{
+      sliderHeld=false;
+      const touched=touchStartValue!==null;
+      touchStartValue=null;
+      if(touched && !shutterLocked) setShutter(true);
+      else requestExhibit();
+    },{passive:true});
+    shutterAngle.addEventListener('pointercancel',()=>{
+      sliderHeld=false;
+      if(touchStartValue!==null) {
+        shutterAngle.value=touchStartValue;
+        shutterValue=Number(touchStartValue)/100;
+        shutterAngle.style.setProperty('--scan-value',touchStartValue+'%');
+      }
+      touchStartValue=null;
+      requestExhibit();
+    },{passive:true});
+    shutterAngle.addEventListener('blur',()=>{sliderHeld=false;requestExhibit();},{passive:true});
+    shutterAngle.addEventListener('input',()=>{
+      shutterValue=Number(shutterAngle.value)/100;
+      shutterAngle.style.setProperty('--scan-value',shutterAngle.value+'%');
+      if(!shutterLocked && touchStartValue===null) setShutter(true);
+      else requestExhibit();
+    });
+  }
+  function markReview(card) {
+    const target=exhibits[card.dataset.artifact];
+    if(!target) return;
+    if(card.open) {
+      stage.dataset.inspectionStarted='true';
+      for(const other of artifactCards)
+        if(other!==card && exhibits[other.dataset.artifact]?.beat===target.beat) other.open=false;
+      clickX=target.beat===1?(compact?.50:.73):(compact?.51:.33);
+      clickY=compact?.29:.48;lastCut=performance.now();
+    }
+    requestExhibit();
+  }
+  for (const card of artifactCards) {
+    const trigger=card.querySelector('summary');
+    trigger?.addEventListener('pointerenter',e=>{
+      if(e.pointerType==='touch') return;
+      hoverCard=card;requestExhibit();
+    },{passive:true});
+    trigger?.addEventListener('pointerleave',()=>{
+      if(hoverCard===card && !trigger.matches(':focus-visible')) hoverCard=null;
+      requestExhibit();
+    },{passive:true});
+    trigger?.addEventListener('focus',()=>{
+      if(trigger.matches(':focus-visible')) {hoverCard=card;requestExhibit();}
+    });
+    trigger?.addEventListener('blur',()=>{
+      if(hoverCard===card) hoverCard=null;
+      requestExhibit();
+    });
+    card.addEventListener('toggle',()=>markReview(card));
+  }
+  function openLinkedExhibit() {
+    const id=location.hash.slice(1);
+    const linked=artifactCards.find(card=>card.dataset.artifact===id || card.id===id);
+    if(linked) linked.open=true;
+    requestExhibit();
+  }
+  addEventListener('hashchange',openLinkedExhibit);
+  function activeFor(index) {
+    const open=artifactCards.find(card=>card.open && exhibits[card.dataset.artifact]?.beat===index);
+    return open?.dataset.artifact||'';
+  }
+  // The selected exhibit holds the camera while its own heading and proof
+  // are being read. This only changes projection; scroll/snap never changes.
+  function exhibitionCamera(progress,y) {
+    for(const i of [1,2]) {
+      const box=readingBounds[i];
+      if(!box || !activeFor(i) || y<box.top-46 || y>=box.bottom-10) continue;
+      const inCut=smooth((y-box.top+46)/64);
+      const outCut=smooth((box.bottom-y-10)/Math.max(66,innerHeight*.15));
+      return mix(progress,i,inCut*outCut);
+    }
+    return progress;
+  }
+  function inspection(now,nearest) {
+    for(const i of [1,2]) {
+      const key=activeFor(i) || (hoverCard && exhibits[hoverCard.dataset.artifact]?.beat===i?hoverCard.dataset.artifact:'');
+      const lens=lenses[i];
+      if(key!==lens.name) { lens.from=lens.name;lens.name=key;lens.at=now; }
+      lens.t=reduce.matches?1:smooth((now-lens.at)/210);
+    }
+    const locked=shutterLocked||sliderHeld;
+    const aimed=!!cursorIn || !!hoverCard;
+    const a=reduce.matches?1:.26;
+    const strength=locked?1:(aimed?.73:0);
+    const angle=locked?shutterValue:(hoverCard?.matches('[data-artifact="librenms"],[data-artifact="frostbite"]')?.72:restX);
+    const targetY=locked?mix(compact?.14:.26,compact?.43:.70,shutterValue):(hoverCard?(compact?.26:.47):restY);
+    fieldPower=mix(fieldPower,strength,a);fieldAngle=mix(fieldAngle,angle,a);fieldY=mix(fieldY,targetY,a);
+    const tone=activeFor(nearest) || 'none';
+    if(canvas.dataset.artifact!==tone) canvas.dataset.artifact=tone;
+    const preview=hoverCard?.dataset.artifact||'none';
+    if(canvas.dataset.previewArtifact!==preview) canvas.dataset.previewArtifact=preview;
+    const scan=shutterLocked?'locked':(fieldPower>.10?'tracking':'rest');
+    if(canvas.dataset.scan!==scan) canvas.dataset.scan=scan;
+    const value=(shutterValue*100).toFixed(0);
+    if(canvas.dataset.shutterAngle!==value) canvas.dataset.shutterAngle=value;
+    const newCut=reduce.matches?2:(now-lastCut)/285;
+    const settling=!reduce.matches && (Math.abs(fieldPower-strength)>.014 ||
+      (strength>.01 && (Math.abs(fieldAngle-angle)>.014 || Math.abs(fieldY-targetY)>.014)));
+    return {strength:fieldPower,angle:fieldAngle,y:fieldY,x:compact?.53:.69,
+      tap:newCut<1?newCut:-1,tapX:clickX,tapY:clickY,settling};
+  }
+  function displayedFrame(index,previous) {
+    const v=lenses[index];
+    return exhibits[previous?v.from:v.name]?.points||frames[index];
+  }
+  function renderArtifact(index,alpha) {
+    const v=lenses[index];
+    const old=exhibits[v.from],into=exhibits[v.name], t=v.t??1;
+    if(t<1 && alpha*(1-t)>.005) {
+      if(old) drawExhibit(old,alpha*(1-t));
+      else structures(index,alpha*(1-t));
+    }
+    if(into) drawExhibit(into,alpha*t);
+    else structures(index,alpha*t);
+  }
+
   function paint(now) {
     frame=0;
     if(!width||!height||!visible||document.hidden) return;
@@ -687,9 +896,12 @@
     if(!dirty && elapsed<23) { request(); return; }
     const started=performance.now();
     lastPaint=now;dirty=false;
-    const p=sceneProgress(scrollY), scene=Math.min(3,Math.floor(p)), local=p-scene;
+    const travel=sceneProgress(scrollY), framed=exhibitionCamera(travel,scrollY);
+    const p=reduce.matches?Math.round(framed):framed;
+    const scene=Math.min(3,Math.floor(p)), local=p-scene;
     const nearest=Math.min(4,Math.round(p));
-    apertureType.update(p,now,scrollY);
+    apertureType.update(travel,now,scrollY);
+    const field=inspection(now,nearest);
     const t=reduce.matches?(nearest===scene?0:1):smooth((local-.17)/.67);
     const resting=reduce.matches || p>3.90;
     const live=!resting && now-lastScroll>138;
@@ -712,7 +924,7 @@
     const registerY=oy+scale*(bend[0]*Math.sin(lean)+bend[1]*Math.cos(lean));
     ctx.setTransform(renderDpr,0,0,renderDpr,0,0);
     ctx.globalAlpha=1;ctx.clearRect(0,0,width,height);
-    observatory(scene,t,p,ox,oy,registerX,registerY);
+    observatory(scene,t,p,ox,oy,registerX,registerY,field);
     ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.rotate(lean);
     for(let i=0;i<mottles.length;i++) {
       if(resting || (compact&&i%3)) continue;
@@ -721,8 +933,9 @@
       ctx.globalAlpha=.08+.21*m.r;ctx.fillStyle=m.r>.84?high:moss;
       ctx.fillRect(mx,my,1+m.r,1+m.r);
     }
-    structures(scene,(1-t)**1.55);
-    structures(scene+1,t**1.55,scene===3?smooth((t-.15)/.75):1);
+    renderArtifact(scene,(1-t)**1.55);
+    if(scene===3) structures(scene+1,t**1.55,smooth((t-.15)/.75));
+    else renderArtifact(scene+1,t**1.55);
     if(scene===0 && !reduce.matches) {
       const cue=smooth((local-.24)/.22)*(1-smooth((local-.73)/.23));
       const align=smooth((local-.26)/.52), k=bend;
@@ -745,7 +958,9 @@
         ctx.drawImage(mothImage,-370,-171);
       }
     }
-    const from=frames[scene],to=frames[scene+1];
+    const from=displayedFrame(scene),to=displayedFrame(scene+1);
+    const fromBefore=displayedFrame(scene,true),toBefore=displayedFrame(scene+1,true);
+    const ta=lenses[scene].t??1,tb=lenses[scene+1].t??1;
     const air= Math.sin(t*Math.PI), skip=thin?3:compact?2:1;
     const traceInk=scene===0?'#c1a681':scene===1?moss:scene===2?amber:'#b9b5ad';
     stroke(vein,traceInk,.31+.28*air,2.2);
@@ -758,13 +973,14 @@
       stroke([[vx-2.5,vy+1.4],[vx+2.5,vy-1.4]],glint,.72,1.5);
     }
     for(let i=0;i<count;i+=skip) {
-      const a=from[i],b=to[i],r=seeds[i];
+      const a=from[i],b=to[i],previousA=fromBefore[i],previousB=toBefore[i],r=seeds[i];
+      const ax=mix(previousA.x,a.x,ta),ay=mix(previousA.y,a.y,ta),bx=mix(previousB.x,b.x,tb),by=mix(previousB.y,b.y,tb);
       const j=reduce.matches?t:smooth(t + air*(r.shift-.5)*.55);
       const wave=resting?0:(live?Math.sin((now*.0026)+r.u*8)*2.8:Math.min(1,elapsedScroll/145));
-      const dx=(b.x-a.x),dy=(b.y-a.y);
+      const dx=bx-ax,dy=by-ay;
       const fan=air*r.flight;
-      const x=mix(a.x,b.x,j)+fan*dy*.15+wave*r.flight;
-      const y=mix(a.y,b.y,j)-fan*dx*.18;
+      const x=mix(ax,bx,j)+fan*dy*.15+wave*r.flight;
+      const y=mix(ay,by,j)-fan*dx*.18;
       const l=mix(a.l,b.l,j);
       const column=Math.min(glyphs.length-1,Math.floor(l*glyphs.length));
       const row=j<.5?a.c:b.c;
@@ -775,7 +991,8 @@
     }
     ctx.restore();ctx.globalAlpha=1;
 
-    cameraRaster.project(width,height,dpr);
+    cameraRaster.project(width,height,dpr,field);
+    if(shutterControl && shutterControl.hidden) shutterControl.hidden=false;
     if (canvas.dataset.ready!=='true') canvas.dataset.ready='true';
     if (canvas.dataset.stage!==names[nearest]) canvas.dataset.stage=names[nearest];
     const quant=(p/4).toFixed(3);
@@ -785,7 +1002,7 @@
     const cost=performance.now()-started;
     recentCost=recentCost*.93+cost*.07;
     if(recentCost>7.5) thin=true;
-    if(!resting) request();
+    if(!resting || field.settling || field.tap>=0) request();
   }
   function request() {
     if(!frame && visible && !document.hidden) frame=requestAnimationFrame(paint);
@@ -797,10 +1014,12 @@
     if(!fine.matches || reduce.matches || !visible || !cachedView || e.pointerType==='touch') return;
     pointerX=clamp((e.clientX-cachedView.left)/cachedView.width*2-1,-1,1);
     pointerY=clamp((e.clientY-cachedView.top)/cachedView.height*2-1,-1,1);
+    restX=clamp(e.clientX/width);restY=clamp(e.clientY/height);
+    cursorIn=!e.target.closest?.('.beat-inner') && restY<.86;
     dirty=true;request();
   },{passive:true});
   document.addEventListener('pointerleave',() => {
-    pointerX=pointerY=activeX=activeY=0;
+    pointerX=pointerY=activeX=activeY=0;cursorIn=false;
     dirty=true;request();
   });
   document.addEventListener('visibilitychange',request);
@@ -832,4 +1051,5 @@
   },{once:true});
   mothImage.src = new URL('./art/hawkmoth.svg',document.currentScript.src).href;
   scheduleGeom();
+  openLinkedExhibit();
 })();
