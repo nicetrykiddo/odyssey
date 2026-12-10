@@ -273,24 +273,19 @@ class Suite:
                   requestAnimationFrame(next)
                 })""",frames)
 
-            def center_x(frame):
-                ink=[max(0,v-24) for v in frame]
-                return sum((i%144)*v for i,v in enumerate(ink))/max(1,sum(ink))
-
-            # Wait for the initial engraved-moth-to-particles handoff so this
-            # measures continuing idle animation, not the loading transition.
+            # Separate initial load and ordinary idle motion from the input.
             page.wait_for_load_state()
             page.wait_for_timeout(1050)
             first=canvas.evaluate(SAMPLE)
             wait_frames(18)
-            assert visual_delta(first,canvas.evaluate(SAMPLE)) > 4, 'canvas stops moving at idle'
-            page.mouse.move(30,450)
-            wait_frames(36)
-            left=center_x(canvas.evaluate(SAMPLE))
-            page.mouse.move(1410,450)
-            wait_frames(36)
-            right=center_x(canvas.evaluate(SAMPLE))
-            assert right-left > .45, ('canvas did not respond to pointer',left,right)
+            idle=canvas.evaluate(SAMPLE)
+            assert visual_delta(first,idle) > 4, 'canvas stops moving at idle'
+            page.mouse.move(1070,330)
+            expect(canvas).to_have_attribute('data-scan', 'tracking')
+            wait_frames(25)
+            assert visual_delta(idle,canvas.evaluate(SAMPLE)) > 20, 'tracking did not change the image'
+            page.mouse.move(1435,895)
+            expect(canvas).to_have_attribute('data-scan', 'rest')
             assert page.evaluate('scrollY') < 10, 'idle/hover moved the page'
 
     def anchors(self):
@@ -328,6 +323,73 @@ class Suite:
             page.keyboard.press('Enter')
             assert page.url.endswith(href)
 
+    def interactions(self):
+        with self.page() as page:
+            page.goto(self.url)
+            canvas = page.locator(CANVAS)
+            expect(canvas).to_have_attribute('data-raster', 'ascii')
+            shutter = page.locator('#shutter-toggle')
+            angle = page.locator('#shutter-angle')
+            expect(shutter).to_be_visible()
+            expect(angle).to_be_visible()
+            start = page.evaluate('scrollY')
+            before = canvas.evaluate(SAMPLE)
+            shutter.click()
+            expect(shutter).to_have_attribute('aria-pressed', 'true')
+            expect(canvas).to_have_attribute('data-scan', 'locked')
+            page.mouse.move(4, 2)
+            page.wait_for_function("""start=>scrollY===start &&
+                document.querySelector('#film-canvas').dataset.scan==='locked'
+            """, arg=start)
+            page.wait_for_timeout(320)
+            assert visual_delta(before, canvas.evaluate(SAMPLE)) > 15, 'lock only changed the control'
+
+            angle.focus()
+            page.keyboard.press('Home')
+            expect(canvas).to_have_attribute('data-shutter-angle', '0')
+            page.wait_for_timeout(260)
+            left = canvas.evaluate(SAMPLE)
+            page.keyboard.press('End')
+            expect(canvas).to_have_attribute('data-shutter-angle', '100')
+            page.wait_for_timeout(260)
+            assert visual_delta(left, canvas.evaluate(SAMPLE)) > 15, 'range did not change the ASCII view'
+            assert page.evaluate('scrollY') == start, 'shutter changed page position'
+            shutter.click()
+            expect(shutter).to_have_attribute('aria-pressed', 'false')
+
+        with self.page(width=390, height=844, has_touch=True, is_mobile=True) as page:
+            page.goto(self.url)
+            slider = page.locator('#shutter-angle')
+            expect(slider).to_be_visible()
+            initial = slider.input_value()
+            box = slider.bounding_box()
+            touch = page.context.new_cdp_session(page)
+            x = box['x'] + box['width']/2
+            y = box['y'] + box['height']/2
+            touch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+            for step in range(1, 12):
+                touch.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y-step*15}]})
+                page.wait_for_timeout(18)
+            touch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            page.wait_for_function('scrollY > 60')
+            expect(slider).to_have_value(initial)
+            expect(page.locator('#shutter-toggle')).to_have_attribute('aria-pressed', 'false')
+            page.locator('main a[href="#research"]').tap()
+            expect(page).to_have_url(self.url+'#research')
+            expect(page.locator(CANVAS)).to_have_attribute('data-stage', 'boundary')
+            card = page.locator('details[data-artifact="gitea"]')
+            trigger = card.locator('summary')
+            trigger.scroll_into_view_if_needed()
+            start = page.evaluate('scrollY')
+            trigger.tap()
+            expect(card).to_have_js_property('open', True)
+            expect(card.locator('a[href*="GHSA-wxcq-p34j-7cjj"]')).to_be_visible()
+            expect(page.locator(CANVAS)).to_have_attribute('data-artifact', 'gitea')
+            assert page.evaluate('scrollY') == start, 'opening evidence changed page position'
+            trigger.press('Space')
+            expect(card).to_have_js_property('open', False)
+            expect(page.locator(CANVAS)).to_have_attribute('data-artifact', 'none')
+
     def static(self, no_js):
         with self.page(width=390,height=844,java_script_enabled=not no_js,
                        reduced_motion='no-preference' if no_js else 'reduce') as page:
@@ -336,22 +398,34 @@ class Suite:
             expect(page.get_by_role('heading', name='nicetrykiddo', exact=True)).to_be_visible()
             body=page.locator('body').inner_text()
             assert 'movrax60' in body.lower()
-            # Validate the visible primary-source link, not only the printed ID.
-            for cve, domain in zip(CVE_NAMES,('jenkins.io','github.com','cve.org')):
-                credit=page.locator(f'a[href*="{domain}"][aria-label*="{cve}"]')
+            self.shot(page,'fallback-no-js' if no_js else 'fallback-reduced-motion')
+            # Each credit uses a native disclosure even with scripts disabled.
+            for cve, domain in zip(CVE_NAMES,('jenkins.io','github.com/go-gitea','cve.org')):
+                credit=page.locator(f'details[data-artifact] a[href*="{domain}"]')
                 expect(credit).to_have_count(1)
+                item=credit.locator('xpath=ancestor::details[1]')
+                trigger = item.locator('summary')
+                trigger.focus()
+                page.keyboard.press('Enter')
+                expect(item).to_have_js_property('open', True)
+                expect(item).to_contain_text(cve)
                 expect(credit).to_be_visible()
+                page.keyboard.press('Space')
+                expect(item).to_have_js_property('open', False)
             for stage in STAGES:
                 beat=page.locator(f'.beat[data-beat="{stage}"]')
                 expect(beat).to_be_visible()
                 assert beat.inner_text().strip(), stage
+            if no_js:
+                expect(page.locator(CANVAS)).to_have_css('opacity','0')
+            page.goto('about:blank')
+            page.goto(self.url)
             expect(page.locator(CANVAS)).to_have_css('opacity','0')
             assert page.locator('.stage-fallback').evaluate("""img=>{
                 const b=img.getBoundingClientRect(),style=getComputedStyle(img);
                 return img.naturalWidth>0&&b.width>80&&b.height>60&&
                     style.visibility!=='hidden'&&style.display!=='none'&&+style.opacity>0
             }"""), 'no visible fallback artwork'
-            self.shot(page,'fallback-no-js' if no_js else 'fallback-reduced-motion')
             no_overflow(page,'no-JS' if no_js else 'reduced motion')
             page.locator('main a[href="#research"]:visible').first.click()
             expect(page).to_have_url(self.url+'#research')
@@ -372,6 +446,7 @@ class Suite:
                   while(node=walker.nextNode()){
                     const value=node.textContent.trim(),el=node.parentElement;
                     if(!value||el.closest('canvas,svg,script,[hidden],.visually-hidden'))continue;
+                    if(el.closest('details:not([open])')&&!el.closest('summary'))continue;
                     r.selectNodeContents(node);
                     if(![...r.getClientRects()].some(b=>b.width>1&&b.height>1))continue;
                     const style=getComputedStyle(el);
@@ -396,6 +471,7 @@ class Suite:
             ('large monospace labels, actual font loading, no old copy', self.large_copy),
             ('research entry, four deep links, native Home, and keyboard skip', self.anchors),
             ('direct case anchors and legacy bookmark redirects', self.links),
+            ('shutter lock and angle pixels, touch evidence, keyboard close', self.interactions),
             ('reduced motion: artwork, credits, primary links', lambda: self.static(False)),
             ('no JavaScript: artwork, credits, primary links', lambda: self.static(True)),
         ]
