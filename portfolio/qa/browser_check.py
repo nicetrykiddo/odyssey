@@ -430,6 +430,55 @@ class Suite:
             page.locator('main a[href="#research"]:visible').first.click()
             expect(page).to_have_url(self.url+'#research')
 
+    def stills_after_input(self):
+        with self.page(width=390, height=650, reduced_motion='reduce') as page:
+            page.goto(self.url+'#gitea')
+            credit=page.locator('details[data-artifact="gitea"]')
+            expect(credit).to_have_js_property('open', True)
+            expect(page.locator(CANVAS)).to_have_css('opacity', '0')
+            expect(page.locator('#research .chapter-poster')).to_have_css('display','block')
+            expect(page.locator('#shutter-toggle')).to_be_hidden()
+            credit.locator('summary').press('Space')
+            expect(credit).to_have_js_property('open', False)
+            credit.locator('summary').press('Enter')
+            expect(credit).to_have_js_property('open', True)
+            expect(page.locator(CANVAS)).to_have_css('opacity', '0')
+            expect(page.locator('#research .chapter-poster')).to_have_css('display','block')
+
+        with self.page(width=390, height=650) as page:
+            page.goto(self.url+'#projects')
+            expect(page.locator(CANVAS)).to_have_css('opacity', '1')
+            expect(page.locator('#projects .chapter-poster')).to_have_css('display','none')
+            page.emulate_media(reduced_motion='reduce')
+            expect(page.locator(CANVAS)).to_have_css('opacity', '0')
+            expect(page.locator('#projects .chapter-poster')).to_have_css('display','block')
+            page.emulate_media(reduced_motion='no-preference')
+            expect(page.locator(CANVAS)).to_have_css('opacity', '1')
+            expect(page.locator('#projects .chapter-poster')).to_have_css('display','none')
+
+    def missing_renderer(self):
+        for fail in ('script', 'canvas'):
+            with self.page(width=390, height=650,
+                           allowed=('film.js?v=shutter-5',) if fail=='script' else ()) as page:
+                if fail=='script':
+                    page.route('**/film.js?*',lambda route: route.abort())
+                else:
+                    page.add_init_script("HTMLCanvasElement.prototype.getContext = () => null")
+                page.goto(self.url+'#projects')
+                expect(page.locator(CANVAS)).to_have_css('opacity','0')
+                poster=page.locator('#projects .chapter-poster')
+                expect(poster).to_have_css('display','block')
+                image=poster.evaluate("e=>getComputedStyle(e).backgroundImage")
+                assert 'observatory-checkpoint-portrait.webp' in image
+                assert page.evaluate("""async image=> {
+                    const img=new Image(); img.src=image.slice(5,-2);
+                    try{await img.decode(); return img.naturalWidth>0}catch(_){return false}
+                }""", image), (fail,image)
+                card=page.locator('details[data-artifact="contextforge"]')
+                card.locator('summary').press('Enter')
+                expect(card).to_have_js_property('open', True)
+                expect(card.get_by_role('link',name='ContextForge Source')).to_be_visible()
+
     def large_copy(self):
         for width,height,min_size in [(1440,900,22),(390,650,20),(320,740,20)]:
             with self.page(width=width,height=height) as page:
@@ -474,6 +523,8 @@ class Suite:
             ('shutter lock and angle pixels, touch evidence, keyboard close', self.interactions),
             ('reduced motion: artwork, credits, primary links', lambda: self.static(False)),
             ('no JavaScript: artwork, credits, primary links', lambda: self.static(True)),
+            ('reduced motion remains static after deep links, disclosures and changing the setting', self.stills_after_input),
+            ('chapter art, keyboard reading and sources survive failed script or canvas', self.missing_renderer),
         ]
         for label, action in groups:
             self.group(label, action)

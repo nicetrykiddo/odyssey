@@ -2,9 +2,10 @@
   'use strict';
   const canvas = document.querySelector('#film-canvas');
   const stage = canvas && canvas.closest('.film-stage');
+  const sequence = stage?.closest('.sequence');
   const names = ['moth', 'boundary', 'checkpoint', 'arena', 'signature'];
   const beats = names.map(name => document.querySelector('.beat[data-beat="' + name + '"]'));
-  if (!canvas || !stage || beats.some(beat => !beat)) return;
+  if (!canvas || !sequence || beats.some(beat => !beat)) return;
   // The canvas is a viewfinder for a single world, never the destination of
   // any scene geometry. Only this final character compositor can paint it.
   const screen = canvas.getContext('2d',{alpha:false});
@@ -752,7 +753,6 @@
 
   function setShutter(locked) {
     shutterLocked=locked;
-    stage.dataset.inspectionStarted='true';
     if(shutterButton) shutterButton.setAttribute('aria-pressed',String(locked));
     lastCut=performance.now();
     clickX=compact?.54:.72;clickY=compact?.28:.47;
@@ -796,7 +796,6 @@
     const target=exhibits[card.dataset.artifact];
     if(!target) return;
     if(card.open) {
-      stage.dataset.inspectionStarted='true';
       for(const other of artifactCards)
         if(other!==card && exhibits[other.dataset.artifact]?.beat===target.beat) other.open=false;
       clickX=target.beat===1?(compact?.50:.73):(compact?.51:.33);
@@ -891,7 +890,7 @@
 
   function paint(now) {
     frame=0;
-    if(!width||!height||!visible||document.hidden) return;
+    if(!width||!height||!visible||document.hidden||reduce.matches) return;
     const elapsed=now-lastPaint;
     if(!dirty && elapsed<23) { request(); return; }
     const started=performance.now();
@@ -993,7 +992,10 @@
 
     cameraRaster.project(width,height,dpr,field);
     if(shutterControl && shutterControl.hidden) shutterControl.hidden=false;
-    if (canvas.dataset.ready!=='true') canvas.dataset.ready='true';
+    if (canvas.dataset.ready!=='true') {
+      canvas.dataset.ready='true';
+      sequence.dataset.filmReady='true';
+    }
     if (canvas.dataset.stage!==names[nearest]) canvas.dataset.stage=names[nearest];
     const quant=(p/4).toFixed(3);
     if(canvas.dataset.progress!==quant) canvas.dataset.progress=quant;
@@ -1005,7 +1007,7 @@
     if(!resting || field.settling || field.tap>=0) request();
   }
   function request() {
-    if(!frame && visible && !document.hidden) frame=requestAnimationFrame(paint);
+    if(!frame && visible && !document.hidden && !reduce.matches) frame=requestAnimationFrame(paint);
   }
   addEventListener('scroll',() => {lastScroll=performance.now();dirty=true;request();},{passive:true});
   addEventListener('resize',scheduleGeom,{passive:true});
@@ -1023,7 +1025,7 @@
     dirty=true;request();
   });
   document.addEventListener('visibilitychange',request);
-  reduce.addEventListener('change',() => {dirty=true;request();});
+  reduce.addEventListener('change',scheduleGeom);
   if('IntersectionObserver' in window) {
     const observer=new IntersectionObserver(([entry]) => {
       visible=entry.isIntersecting;dirty=true;if(visible){cachedView=stage.getBoundingClientRect();request();}
