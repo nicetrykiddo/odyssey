@@ -1,6 +1,6 @@
-# Odyssey / The Edge of Trust
+# Odyssey / Blind Observatory
 
-A dark, scroll-driven portfolio for Garv / `nicetrykiddo`. Research, projects, competition and contact live in one document.
+A dark, scroll-driven portfolio for `nicetrykiddo`. The site is one document: identity, research, projects, movrax60 team results and contact.
 
 ## Run locally
 
@@ -10,26 +10,22 @@ From the Odyssey repository root:
 python3 -m http.server 8080
 ```
 
-Open <http://127.0.0.1:8080/portfolio/>. The old Gitea and ContextForge URLs lead to `#gitea` and `#contextforge` on the main page.
+Open <http://127.0.0.1:8080/portfolio/>. The legacy Gitea and ContextForge URLs lead to `#gitea` and `#contextforge` on the main page. No frontend build or runtime package install is required.
 
-## The Service Cut
+## Composition
 
-The design follows one camera through an inspection passage: an ASCII hawkmoth above a light table, a glass partition, a checkpoint workbench, an arena bay and an engraved exit plate. The moth’s wing vein is meant to become the edge of the partition and carry the viewer forward. Each location needs its own silhouette and practical light, but the route should feel continuous in both scroll directions. See the [reference notes](../REFERENCES.md) for the visual studies.
+The design follows an ASCII hawkmoth through a basalt aperture. The beam tracks a wing vein into glass, cuts into a dark slab, passes three monoliths and ends on an engraved seal. Native scroll moves the camera forward and backward; the section links and evidence do not depend on the canvas. See the [reference notes](../REFERENCES.md) for the visual studies.
 
-- `index.html` owns copy, evidence links and section anchors. To replace placeholder headlines or short captions, edit the text inside the matching `data-beat` section. Keep the section attributes, IDs and source links in place.
-- `film.js` owns the Canvas2D stage, scroll state and glyph rendering. The design calls for a shared camera and layered occlusion, not separate scenes that fade into one another.
-- `film.css` owns responsive framing, text placement, and the motion-off layout. The text and evidence links are HTML, independent of the canvas.
+- `index.html` owns the large headings, proof links and section anchors. Edit copy in the matching `data-beat` section; keep the section attributes, IDs and source links intact.
+- `film.js` owns the Canvas2D camera, geometry and glyph rendering.
+- `film.css` owns type, responsive framing and reduced-motion layout. JetBrains Mono is bundled under its [SIL Open Font License](fonts/OFL-JetBrainsMono.txt).
+- `art/` contains local artwork, including responsive opening stills for reduced motion and missing JavaScript.
 
-No frontend build or runtime package install is required.
+## Review
 
-## Review gates
-
-The reference and design pass hands the shot plan to environment and motion implementation. A separate visual reviewer and browser QA check the result after each handoff:
-
-1. **Greyscale pass:** Inspect opening-to-partition frames on desktop and portrait. The space should read before color, text or particles; the shared edge should be visible at the midpoint.
-2. **Motion pass:** Scroll forward, reverse mid-handoff and jump directly to research. Confirm the same camera path and landmarks without a blank frame or scroll lock.
-3. **Full passage:** Check all five shots together. Confirm that the bench, arena and exit read as different places along one route, with a separate portrait composition and a usable still.
-4. **Browser sweep:** Inspect desktop, standard portrait and short/narrow screens. Exercise wheel, touch, keyboard, links and history; check zoom, reduced motion, disabled JavaScript and blocked artwork. Re-run on the exact revision intended for delivery.
+1. **Opening:** Check that the handle and research link are visible immediately on desktop and on short/narrow phones. Verify real JetBrains Mono and large link text; long evidence labels should wrap without shrinking or clipping.
+2. **Handoffs:** Check the midpoint of the wing-to-glass transition, then scroll forward, reverse mid-handoff and jump to research. The seam should remain recognizable as one camera passes through five distinct shapes.
+3. **Browser sweep:** Check keyboard, wheel, touch, direct anchors, history, zoom, reduced motion, disabled JavaScript and blocked artwork. Re-run against the revision intended for delivery.
 
 With Playwright and Chromium installed, run from the repo root:
 
@@ -37,4 +33,4 @@ With Playwright and Chromium installed, run from the repo root:
 python3 portfolio/qa/browser_check.py --shots /tmp/odyssey-film-shots
 ```
 
-Use `--executable` to specify a Chromium binary or `--axe` to supply a local axe-core script. The automated checks complement, rather than replace, review of motion and captures.
+Use `--executable` to specify a Chromium binary or `--axe` to supply a local axe-core script. Automated checks complement review of motion and captures.

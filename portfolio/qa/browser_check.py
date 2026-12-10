@@ -222,7 +222,7 @@ class Suite:
                 page.set_viewport_size({'width':320,'height':720})
                 self.scene_point(page,'moth')
                 no_overflow(page,'active film at 320px')
-                page.locator('nav a[href="#research"]').tap()
+                page.locator('main a[href="#research"]:visible').first.tap()
                 expect(page).to_have_url(self.url+'#research')
                 expect(canvas).to_have_attribute('data-stage','boundary')
             else:
@@ -237,6 +237,7 @@ class Suite:
         with self.page(reduced_motion='reduce') as page:
             for old, fragment in CASES:
                 target=self.url+'#'+fragment
+                page.goto('about:blank')
                 page.goto(target)
                 expect(page).to_have_url(target)
                 expect(page.locator('#'+fragment)).to_be_visible()
@@ -296,28 +297,28 @@ class Suite:
         with self.page() as page:
             page.goto(self.url)
             expect(page.locator(CANVAS)).to_have_attribute('data-ready','true')
-            # Use real, visible in-page nav controls and observe browser fragment
-            # changes. No manually assigned scroll position or mocked events.
-            matched=page.locator('nav a[href^="#"]:visible')
-            hrefs=list(dict.fromkeys(matched.evaluate_all("els=>els.map(e=>e.getAttribute('href'))")))
-            assert len(hrefs)>=3, ('few visible chapter links',hrefs)
-            for href in hrefs:
-                link=page.locator(f'nav a[href="{href}"]:visible').first
-                link.click()
-                assert page.url.endswith(href), href
+            # Research is the single large visible entry point; the remaining
+            # chapters are reached through native scrolling and deep fragments.
+            link=page.locator('main a[href="#research"]:visible')
+            expect(link).to_have_count(1)
+            link.click()
+            expect(page).to_have_url(self.url+'#research')
+            expect(page.locator(CANVAS)).to_have_attribute('data-stage','boundary')
+            page.keyboard.press('Home')
+            page.wait_for_function('scrollY<10')
+            expect(page.locator(CANVAS)).to_have_attribute('data-stage','moth')
+            for anchor, stage in (
+                ('research','boundary'),('projects','checkpoint'),('arena','arena'),('contact','signature')
+            ):
+                # Independent loads exercise bookmarks without racing a prior
+                # in-document smooth hash scroll in the test itself.
+                page.goto('about:blank')
+                page.goto(self.url+'#'+anchor)
                 page.wait_for_function("""id=>{
                   const b=document.getElementById(id).getBoundingClientRect();
                   return b.top < innerHeight && b.bottom > 0;
-                }""",arg=href[1:])
-                expected=page.locator(href).get_attribute('data-beat')
-                if expected:
-                    expect(page.locator(CANVAS)).to_have_attribute('data-stage',expected)
-            top=page.locator('main a[href="#top"]:visible')
-            assert top.count(), 'no in-sequence return to start'
-            top.last.click()
-            expect(page).to_have_url(self.url+'#top')
-            page.wait_for_function('scrollY<10')
-            expect(page.locator(CANVAS)).to_have_attribute('data-stage','moth')
+                }""",arg=anchor)
+                expect(page.locator(CANVAS)).to_have_attribute('data-stage',stage)
             page.goto(self.url)
             page.keyboard.press('Tab')
             focus=page.locator(':focus')
@@ -332,12 +333,14 @@ class Suite:
                        reduced_motion='no-preference' if no_js else 'reduce') as page:
             page.goto(self.url)
             expect(page.locator('h1')).to_be_visible()
+            expect(page.get_by_role('heading', name='nicetrykiddo', exact=True)).to_be_visible()
             body=page.locator('body').inner_text()
-            for name in ('nicetrykiddo', 'movrax60', *CVE_NAMES):
-                assert name.lower() in body.lower(), name
+            assert 'movrax60' in body.lower()
             # Validate the visible primary-source link, not only the printed ID.
             for cve, domain in zip(CVE_NAMES,('jenkins.io','github.com','cve.org')):
-                assert page.locator('a[href*="'+domain+'"]').filter(has_text=cve).count(), (cve,domain)
+                credit=page.locator(f'a[href*="{domain}"][aria-label*="{cve}"]')
+                expect(credit).to_have_count(1)
+                expect(credit).to_be_visible()
             for stage in STAGES:
                 beat=page.locator(f'.beat[data-beat="{stage}"]')
                 expect(beat).to_be_visible()
@@ -350,8 +353,39 @@ class Suite:
             }"""), 'no visible fallback artwork'
             self.shot(page,'fallback-no-js' if no_js else 'fallback-reduced-motion')
             no_overflow(page,'no-JS' if no_js else 'reduced motion')
-            page.locator('nav a[href="#research"]:visible').first.click()
+            page.locator('main a[href="#research"]:visible').first.click()
             expect(page).to_have_url(self.url+'#research')
+
+    def large_copy(self):
+        for width,height,min_size in [(1440,900,22),(390,650,20),(320,740,20)]:
+            with self.page(width=width,height=height) as page:
+                page.goto(self.url)
+                settled(page)
+                expect(page.get_by_role('heading',name='nicetrykiddo',exact=True)).to_be_visible()
+                assert page.evaluate("""() => [...document.fonts].some(
+                    f=>f.family.includes('JetBrains Mono') && f.status==='loaded'
+                )"""), 'self-hosted JetBrains Mono did not load'
+                text=page.locator('main').evaluate("""main=>{
+                  const walker=document.createTreeWalker(main,NodeFilter.SHOW_TEXT);
+                  const r=document.createRange();
+                  const text=[];let node;
+                  while(node=walker.nextNode()){
+                    const value=node.textContent.trim(),el=node.parentElement;
+                    if(!value||el.closest('canvas,svg,script,[hidden],.visually-hidden'))continue;
+                    r.selectNodeContents(node);
+                    if(![...r.getClientRects()].some(b=>b.width>1&&b.height>1))continue;
+                    const style=getComputedStyle(el);
+                    if(style.visibility!=='visible')continue;
+                    text.push([value,parseFloat(style.fontSize),style.fontFamily]);
+                  }
+                  return text;
+                }""")
+                assert text, 'missing visible portfolio labels'
+                small=[word for word,size,font in text if size<min_size or 'JetBrains Mono' not in font]
+                assert not small, (width,small)
+                for label in ('the edge','follow the signal','selected builds','team on ctftime'):
+                    assert not any(label in word.lower() for word,*_ in text), f'old explanatory copy: {label}'
+                no_overflow(page,f'large mono labels at {width}px')
 
     def run(self):
         groups = [
@@ -359,7 +393,8 @@ class Suite:
             ('5 desktop pixel-distinct scenes, reverse, native wheel', lambda: self.film(False)),
             ('5 mobile pixel-distinct scenes, reverse, 320px touch', lambda: self.film(True)),
             ('idle and pointer motion on real canvas pixels', self.living_plate),
-            ('chapter links, back to top, and keyboard skip', self.anchors),
+            ('large monospace labels, actual font loading, no old copy', self.large_copy),
+            ('research entry, four deep links, native Home, and keyboard skip', self.anchors),
             ('direct case anchors and legacy bookmark redirects', self.links),
             ('reduced motion: artwork, credits, primary links', lambda: self.static(False)),
             ('no JavaScript: artwork, credits, primary links', lambda: self.static(True)),
