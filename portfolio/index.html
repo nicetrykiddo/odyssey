@@ -9,7 +9,7 @@
   <title>nicetrykiddo</title>
   <link rel="icon" href="./art/mark.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./film.css?v=full-frame-ascii-1">
+  <link rel="stylesheet" href="./film.css?v=evidence-dossiers-1">
   <script defer src="./film.js?v=full-frame-ascii-1"></script>
   <noscript><style>.film-stage{position:absolute;inset:0 0 auto}.chapter-poster{display:block;background-image:var(--chapter-art)}</style></noscript>
 </head>
@@ -38,9 +38,18 @@
       <div class="beat-inner left">
         <h2 id="research-title">Research</h2>
         <ul class="evidence" aria-label="Published vulnerability credits">
-          <li><a href="https://github.com/go-gitea/gitea/security/advisories/GHSA-wxcq-p34j-7cjj" aria-label="Gitea, CVE-2026-117646">Gitea</a></li>
-          <li><a href="https://www.jenkins.io/security/advisory/2026-12-09/#SECURITY-4067" aria-label="Jenkins, CVE-2026-148502">Jenkins</a></li>
-          <li><a href="https://www.cve.org/CVERecord?id=CVE-2026-109354" aria-label="LibreNMS, CVE-2026-109354">LibreNMS</a></li>
+          <li><details id="exhibit-gitea" name="advisory" data-artifact="gitea">
+              <summary>Gitea</summary>
+              <div class="dossier"><p>CVE-2026-117646</p><a href="https://github.com/go-gitea/gitea/security/advisories/GHSA-wxcq-p34j-7cjj" aria-label="Gitea Advisory">Advisory</a></div>
+            </details></li>
+          <li><details id="jenkins" name="advisory" data-artifact="jenkins">
+              <summary>Jenkins</summary>
+              <div class="dossier"><p>CVE-2026-148502</p><a href="https://www.jenkins.io/security/advisory/2026-12-09/#SECURITY-4067" aria-label="Jenkins Advisory">Advisory</a></div>
+            </details></li>
+          <li><details id="librenms" name="advisory" data-artifact="librenms">
+              <summary>LibreNMS</summary>
+              <div class="dossier"><p>CVE-2026-109354</p><a href="https://www.cve.org/CVERecord?id=CVE-2026-109354" aria-label="LibreNMS Advisory">Advisory</a></div>
+            </details></li>
         </ul>
       </div>
     </section>
@@ -50,9 +59,18 @@
       <div class="beat-inner right">
         <h2 id="projects-title">Projects</h2>
         <ul class="evidence" aria-label="Project source links">
-          <li><a href="https://github.com/nicetrykiddo/contextforge">ContextForge</a></li>
-          <li><a href="https://github.com/nicetrykiddo/FrostBite">FrostBite</a></li>
-          <li><a href="https://github.com/nicetrykiddo/LuaToolsLinux">LuaToolsLinux</a></li>
+          <li><details id="exhibit-contextforge" name="source" data-artifact="contextforge">
+              <summary>ContextForge</summary>
+              <div class="dossier"><p>Session memory</p><a href="https://github.com/nicetrykiddo/contextforge" aria-label="ContextForge Source">Source</a></div>
+            </details></li>
+          <li><details id="frostbite" name="source" data-artifact="frostbite">
+              <summary>FrostBite</summary>
+              <div class="dossier"><p>Crash-safe nonces</p><a href="https://github.com/nicetrykiddo/FrostBite" aria-label="FrostBite Source">Source</a></div>
+            </details></li>
+          <li><details id="luatools" name="source" data-artifact="luatools">
+              <summary>LuaToolsLinux</summary>
+              <div class="dossier"><p>Native Linux port</p><a href="https://github.com/nicetrykiddo/LuaToolsLinux" aria-label="LuaToolsLinux Source">Source</a></div>
+            </details></li>
         </ul>
       </div>
     </section>
