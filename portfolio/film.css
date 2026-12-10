@@ -52,7 +52,6 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
   pointer-events: none; background-color: #07090c; background-image: var(--chapter-art); background-size: cover;
   background-repeat: no-repeat; background-position: center;
 }
-/* Chapter artwork stays available until the film completes a visible frame. */
 [data-beat="boundary"]   { --chapter-art: url("./art/observatory-boundary-wide.webp"); }
 [data-beat="checkpoint"] { --chapter-art: url("./art/observatory-checkpoint-wide.webp"); }
 [data-beat="arena"]      { --chapter-art: url("./art/observatory-arena-wide.webp"); }
@@ -63,7 +62,6 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
   [data-beat="arena"]      { --chapter-art: url("./art/observatory-arena-portrait.webp"); }
   [data-beat="signature"]  { --chapter-art: url("./art/observatory-signature-portrait.webp"); }
 }
-/* Bleed clips the browser's missing-image icon and chrome on a failed request. */
 .stage-fallback {
   position: absolute; inset: -18px -1px -1px; display: block;
   width: calc(100% + 2px); height: calc(100% + 19px); object-fit: cover;
@@ -200,8 +198,6 @@ a:not(.skip):active { text-decoration-color: currentcolor; }
   44% { translate: 0 -38svh; }
   70%, 100% { translate: 0 -40svh; }
 }
-
-/* Aperture Type. Keep layout and link hitboxes still while the ink moves. */
 .type-word { display: inline-block; white-space: nowrap; }
 .type-glyph,.type-ink { display: inline-block; }
 .type-target { --type-row:0; }
@@ -261,8 +257,6 @@ a:not(.skip):active { text-decoration-color: currentcolor; }
   .type-glyph { --type-open:calc(var(--type-bank) * (var(--type-lift) * .14 + var(--type-fall) * -.10)); }
   .results td .type-glyph { --type-open:calc(var(--type-lift) * -.045); }
 }
-
-/* Evidence Shutter: stable native hitboxes, no viewport click interception. */
 .opening-actions {
   display: flex;
   flex-wrap: wrap;
@@ -336,8 +330,6 @@ a:not(.skip):active { text-decoration-color: currentcolor; }
   .shutter-control:not([hidden]) { gap:0; }
   .shutter-angle { width:clamp(65px,19vw,115px); }
 }
-
-/* Opening proof changes document content, never the reader's scroll origin. */
 .sequence { overflow-anchor:none; }
 @media (max-width:780px) and (orientation:portrait) {
   .beat:is([data-beat="boundary"],[data-beat="checkpoint"]) {

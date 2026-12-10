@@ -23,8 +23,6 @@ WIDTHS = (320, 360, 390, 600, 768, 900, 1024, 1280, 1440, 1920)
 CVE_NAMES = ('CVE-2026-148502', 'CVE-2026-117646', 'CVE-2026-109354')
 CANVAS = '#film-canvas'
 
-# A downsized capture makes the assertion independent of canvas DPR. Reading
-# pixels rather than only a JS stage flag detects an empty/static renderer.
 SAMPLE = """canvas => {
   const copy = document.createElement('canvas');
   copy.width = 144; copy.height = 96;
@@ -164,7 +162,6 @@ class Suite:
                         self.audit(page,f'index-{width}')
                 except AssertionError as exc:
                     issues.append(str(exc))
-            # Browser zoom reflows media queries; body.style.zoom does not.
             page.set_viewport_size({'width':640,'height':450})
             try:
                 no_overflow(page,'index at 640px reflow (1280px at equivalent 200%)')
@@ -273,7 +270,6 @@ class Suite:
                   requestAnimationFrame(next)
                 })""",frames)
 
-            # Separate initial load and ordinary idle motion from the input.
             page.wait_for_load_state()
             page.wait_for_timeout(1050)
             first=canvas.evaluate(SAMPLE)
@@ -292,8 +288,6 @@ class Suite:
         with self.page() as page:
             page.goto(self.url)
             expect(page.locator(CANVAS)).to_have_attribute('data-ready','true')
-            # Research is the single large visible entry point; the remaining
-            # chapters are reached through native scrolling and deep fragments.
             link=page.locator('main a[href="#research"]:visible')
             expect(link).to_have_count(1)
             link.click()
@@ -305,8 +299,6 @@ class Suite:
             for anchor, stage in (
                 ('research','boundary'),('projects','checkpoint'),('arena','arena'),('contact','signature')
             ):
-                # Independent loads exercise bookmarks without racing a prior
-                # in-document smooth hash scroll in the test itself.
                 page.goto('about:blank')
                 page.goto(self.url+'#'+anchor)
                 page.wait_for_function("""id=>{
@@ -399,7 +391,6 @@ class Suite:
             body=page.locator('body').inner_text()
             assert 'movrax60' in body.lower()
             self.shot(page,'fallback-no-js' if no_js else 'fallback-reduced-motion')
-            # Each credit uses a native disclosure even with scripts disabled.
             for cve, domain in zip(CVE_NAMES,('jenkins.io','github.com/go-gitea','cve.org')):
                 credit=page.locator(f'details[data-artifact] a[href*="{domain}"]')
                 expect(credit).to_have_count(1)

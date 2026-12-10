@@ -6,8 +6,6 @@
   const names = ['moth', 'boundary', 'checkpoint', 'arena', 'signature'];
   const beats = names.map(name => document.querySelector('.beat[data-beat="' + name + '"]'));
   if (!canvas || !sequence || beats.some(beat => !beat)) return;
-  // The canvas is a viewfinder for a single world, never the destination of
-  // any scene geometry. Only this final character compositor can paint it.
   const screen = canvas.getContext('2d',{alpha:false});
   const world = document.createElement('canvas');
   const ctx = world.getContext('2d',{alpha:false});
@@ -83,8 +81,6 @@
     makeType();
 
     function fit(w,h,portrait,pixelRatio) {
-      // Every character is legible at native portrait size and the meter
-      // reads only 2x2 light samples per cell (not one read per screen pixel).
       const cell=portrait?6.85:clamp(w/173,7.3,12);
       columns=clamp(Math.round(w/cell),portrait?38:65,portrait?109:210);
       rows=clamp(Math.round(h/(cell*1.51)),22,142);
@@ -114,8 +110,6 @@
           const high=Math.max(a,b,c,d);
           const horiz=(b+d-a-c)*.5, vert=(c+d-a-b)*.5;
           const detail=Math.max(Math.abs(horiz),Math.abs(vert));
-          // A little sample headroom keeps veins and glass edges continuous
-          // without making the diffuse shadows as loud as the focal subject.
           const ux=x/columns,uy=y/rows;
           const slit=field.y+(ux-field.x)*(field.angle-.5)*1.24;
           const offset=Math.abs(uy-slit);
@@ -167,7 +161,6 @@
   let imageReady = false;
   let mothMixSince = -Infinity;
 
-  // A deterministic ranked sampling of ink. Every sample keeps its ID in all five forms.
   function sample(surface, x, y, zoom) {
     const g = surface.getContext('2d', {willReadFrequently:true});
     const {width:w,height:h} = surface;
@@ -272,8 +265,6 @@
       segment(signature,r.u,r.flight*6);
     return {x:xy[0],y:xy[1],l:.49+r.shift*.42,c:id%4?5:6};
   }));
-  // The same shutter examines six distinct pieces of work. These are
-  // composed illustrations of the credits, not generic adjacent cards.
   const exhibits = {
     gitea:{beat:1,shape:[
       [[-257,-38],[-56,-139],[243,-71],[37,34],[-257,-38]],
@@ -330,8 +321,6 @@
   let width=0,height=0,dpr=1,renderDpr=1, compact=false, anchors=[], visible=true, frame=0, dirty=true;
   let lastPaint=0, lastScroll=0, recentCost=0, thin=false, pointerX=0,pointerY=0, activeX=0,activeY=0;
   let cachedView=null;
-  // Aperture Type: live HTML is the projection surface. The scene clock
-  // moves the actual letters; the canvas never stands in for readable copy.
   function setupType() {
     const identity = document.querySelector('#hero-title');
     const target = 'h1, h2:not(.visually-hidden), .beat-inner a, .beat-inner summary, .beat-inner button, .results th, .results td';
@@ -571,8 +560,6 @@
     }
   }
 
-  // THE BLIND OBSERVATORY. The aperture, glass, bench, gallery and seal
-  // are one surface under one scroll-driven camera, never separate canvases.
   const observatorySurface = offscreen(2,2);
   const obs = observatorySurface.getContext('2d',{alpha:false});
   const rimRoute = [
@@ -606,8 +593,6 @@
       const lens=clamp(Math.min(width*(compact?.37:.287),height*(compact?.31:.46)),65,540);
       const pan=mix(C.pan,D.pan,f), tilt=mix(C.tilt,D.tilt,f), zoom=mix(C.depth,D.depth,f);
       const cx=mix(originX,width*(compact?.5:.60),.11), cy=originY;
-      // The same projection is used for the near aperture, scene foundations
-      // and the joined light. z=-1 is close, z=2 is the distant observation wall.
       const P=(x,y,z=0)=>{
         const depth=1/Math.max(.52,1+z*.25);
         const skew=tilt*x*.14;
@@ -632,8 +617,6 @@
       const base=obs.createLinearGradient(0,0,width*.69,height);
       base.addColorStop(0,'#08090c');base.addColorStop(.43,'#0d0e12');base.addColorStop(1,'#101116');
       obs.fillStyle=base;obs.fillRect(0,0,width,height);
-      // The near-left mass does not repeat like a tunnel. On portrait, both
-      // edges remain in black to preserve room around the complete wings.
       poly([[-4,-2,1.9],[-.93,-2.30,1.9],[-1.22,-.35,1.9],[-1.64,.83,1.9],[-4,1.46,1.9]],'#090a0e',.93);
       poly([[-1.22,-.35,1.9],[-.96,-2.3,1.9],[-.81,-2,1.9],[-1.02,-.24,1.9],[-1.64,.83,1.9]],tint(room,.5));
       poly([[1.35,-2.3,1.4],[3.9,-1.5,1.4],[3.9,.79,1.4],[1.71,.32,1.4],[1.28,-.41,1.4]],'#080a0d',.71);
@@ -646,8 +629,6 @@
       line([[-.86,reach+.2,-.43],[.33,floorY+.18,2],[1.90,floorY+.04,2]],tint(key,.21),1.75);
       line([[1.90,reach+.1,-.34],[1.67,floorY+.15,2]],tint(key,.12),1.35);
       if(p<1.31) {
-        // An eclipsed O counter blocks the pale slit. As the lens approaches,
-        // the fixed O lips pass out of frame, revealing the gate behind them.
         const travel=smooth((p-.10)/.92), gate=1-smooth((p-.81)/.43);
         const rx=lens*(1+travel*1.49)/zoom, ry=rx*(compact?.91:.74);
         const X=cx-lens*.07,Y=cy-lens*.09;
@@ -664,8 +645,6 @@
         obs.strokeStyle=streak;obs.lineWidth=Math.max(2.2,lens*.0086);obs.beginPath();
         obs.ellipse(0,0,rx*.997,ry*.997,0,Math.PI*1.15,Math.PI*2.12);obs.stroke();
         obs.beginPath();obs.ellipse(0,0,rx*.776,ry*.725,0,Math.PI*.05,Math.PI*1.82);obs.strokeStyle='#756449';obs.stroke();
-        // Shader-free eclipse: grazing light sits in the negative O, not
-        // behind the whole figure, so the surrounding field stays dark.
         obs.save();obs.globalAlpha=gate*.8;obs.beginPath();obs.ellipse(0,0,rx*.765,ry*.714,0,0,Math.PI*2);obs.clip();
         const slit=obs.createLinearGradient(0,-ry,0,ry);
         slit.addColorStop(0,'#090a0e');slit.addColorStop(.46,'#131217');slit.addColorStop(.53,'#654b33');slit.addColorStop(.61,'#100e13');slit.addColorStop(1,'#080a0d');
@@ -720,8 +699,6 @@
       }
       const ending=smooth((p-3.39)/.47);
       if(ending>.001) {
-        // No tail text or lighting effects: the hero shadow narrows to the
-        // cold, nearly-flat graphite seal. The handwritten cut is drawn later.
         poly([[-3.6,-2.12,.2],[1.6,-2.17,.2],[1.77,.83,.2],[-.72,1.62,.2],[-3.48,.98,.2]],'#0a0b0e',ending*.91);
         poly([[-1.68,-1.01,.31],[1.38,-1.02,.31],[1.56,-.79,.31],[1.40,.87,.31],[1.13,1.09,.31],[-1.69,1.15,.31]],'#232427',ending*.85);
         poly([[-1.62,-.97,.24],[1.31,-.98,.24],[1.47,-.76,.24],[1.33,.80,.24],[1.11,1.00,.24],[-1.62,1.02,.24]],'#0b0c0e',ending);
@@ -833,8 +810,6 @@
     const open=artifactCards.find(card=>card.open && exhibits[card.dataset.artifact]?.beat===index);
     return open?.dataset.artifact||'';
   }
-  // The selected exhibit holds the camera while its own heading and proof
-  // are being read. This only changes projection; scroll/snap never changes.
   function exhibitionCamera(progress,y) {
     for(const i of [1,2]) {
       const box=readingBounds[i];
@@ -909,8 +884,6 @@
     activeY=reduce.matches?0:mix(activeY,pointerY,.1);
     const wv=resting?0:Math.sin(now/832)*1.3;
     const left=opts[names[scene]],right=opts[names[scene+1]];
-    // On portrait the first camera dip travels above the outgoing copy,
-    // rather than horizontally across an already narrow text lane.
     const firstLift=compact&&scene===0?smooth((local-.08)/.31)*(1-smooth((local-.67)/.33)):0;
     const xf=compact?.51+firstLift*.027:mix(left.x,right.x,t);
     const yf=mix(left.y,right.y,t)-(.22*firstLift);
@@ -1048,7 +1021,7 @@
       g.drawImage(mothImage,0,0);
       const ink=sample(surface,370,171,1);
       if(ink) frames[0]=ink;
-    } catch (_) { /* file:// may disallow readback; the deterministic fallback still works. */ }
+    } catch (_) {  }
     imageReady=true;mothMixSince=performance.now();dirty=true;request();
   },{once:true});
   mothImage.src = new URL('./art/hawkmoth.svg',document.currentScript.src).href;

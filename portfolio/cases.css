@@ -1,4 +1,3 @@
-/* Fieldwork / detail pages */
 :root{color-scheme:dark;--bg:#0b100e;--paper:#ecece0;--lime:#d1f390;--muted:#acb6a6;--rule:#354036;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;--sans:Arial,Helvetica,sans-serif;--serif:Georgia,"Times New Roman",serif}
 *,*::before,*::after{box-sizing:border-box}
 html{background:var(--bg);scroll-behavior:smooth}

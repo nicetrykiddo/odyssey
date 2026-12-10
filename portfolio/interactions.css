@@ -1,4 +1,3 @@
-/* Field journal motion. Native navigation and layout stay in charge. */
 :root {
   --motion-ease: cubic-bezier(.2,.75,.22,1);
   --motion-quick: 160ms;
@@ -7,7 +6,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* All actual links and controls have a press state, including on touch. */
   a:not(.skip), button {
     transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate, scale;
     transition-duration: var(--motion-quick);
@@ -91,8 +89,6 @@
   :is(.intro h1 > em, .hero h1 > em) { animation-delay: 65ms; }
   :is(.intro .lede, .hero .dek) { animation-delay: 115ms; }
   .intro .action { animation-delay: 155ms; }
-
-  /* Give actual chapter copy and individual entries their own scroll rhythm. */
   @supports (animation-timeline: view()) {
     :is(.section-lead h2, .section-lead > p, .feature-text > :is(h3,p), .records li,
         .results tbody tr, .kit-list > div, .footer-inner h2, .contact-links > a,
